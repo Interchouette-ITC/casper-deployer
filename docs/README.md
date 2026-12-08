@@ -72,6 +72,12 @@ npm test               # Jest
 npm run e2e            # Cypress (requires API)
 ```
 
+Keep Angular packages on the same published version and all `nx` / `@nx/*`
+packages aligned. NestJS stays on major 11. Security overrides in
+[`../www/package.json`](../www/package.json) cover vulnerable transitive tooling
+dependencies; after dependency changes, update the lockfile and run `npm audit`,
+`npm test`, and `npm run build` from `www/`.
+
 ### Config knobs
 
 [`../www/libs/util/config/src/config.ts`](../www/libs/util/config/src/config.ts) — gas/TTL defaults, node URLs, path separator for named-key browsing.
