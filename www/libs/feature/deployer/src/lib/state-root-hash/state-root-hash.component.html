@@ -15,9 +15,11 @@
           name="apiUrl"
           #apiUrlElt
           type="url"
-          [placeholder]="'ex: ' + (defaults[0] || config['default_node_testnet'])"
+          [placeholder]="
+            'ex: ' + (defaults[0] || config['default_node_testnet'])
+          "
           [value]="apiUrl"
-          (keyup.enter)="getStateRootHash()"
+          (keyup.enter)="requestStateRootHash()"
           (change)="selectApiUrl($event)"
         />
       </div>
@@ -90,7 +92,7 @@
       <button
         class="flex items-end bg-casper bg-opacity-75 hover:bg-opacity-100 text-white font-small py-2 px-4 rounded focus:outline-none focus:shadow-outline disabled:bg-opacity-10"
         type="button"
-        (click)="getStateRootHash()"
+        (click)="requestStateRootHash()"
       >
         State root hash
         <svg

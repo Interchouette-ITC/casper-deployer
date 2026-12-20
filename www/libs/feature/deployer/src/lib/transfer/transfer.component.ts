@@ -7,6 +7,7 @@ import {
   EventEmitter,
   Inject,
   OnDestroy,
+  Optional,
   Output,
   ViewChild,
 } from '@angular/core';
@@ -22,6 +23,7 @@ import { TOASTER_TOKEN, Toaster } from '@casper-util/toaster';
 import { StorageService } from '@casper-util/storage';
 import { WalletService } from '@casper-util/wallet';
 import { DeployerService } from '@casper-data/data-access-deployer';
+import { DEPLOYER_ANALYTICS, DeployerAnalytics } from '../analytics.token';
 
 @Component({
   selector: 'casper-deployer-transfer',
@@ -55,6 +57,9 @@ export class TransferComponent implements AfterViewInit, OnDestroy {
     private readonly deployService: DeployService,
     private readonly storageService: StorageService,
     private readonly walletService: WalletService,
+    @Optional()
+    @Inject(DEPLOYER_ANALYTICS)
+    private readonly analytics: DeployerAnalytics | null,
   ) {}
 
   ngAfterViewInit(): void {
@@ -79,6 +84,7 @@ export class TransferComponent implements AfterViewInit, OnDestroy {
       this.connect.emit();
       return;
     }
+    this.analytics?.track('transfer_submit');
     const amount = this.amountElt?.nativeElement.value.trim();
     const initiator_addr =
       this.transferFromElt?.nativeElement.value.trim() || this.activePublicKey;
@@ -124,6 +130,7 @@ export class TransferComponent implements AfterViewInit, OnDestroy {
             transaction_hash || (result as string),
           );
         if (transaction_hash) {
+          this.analytics?.track('transfer_success');
           this.deployerService.setState({
             transaction_hash,
             deploy_hash: transaction_hash,

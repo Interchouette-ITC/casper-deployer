@@ -6,6 +6,7 @@ import {
   ElementRef,
   Inject,
   OnDestroy,
+  Optional,
   ViewChild,
 } from '@angular/core';
 
@@ -16,6 +17,7 @@ import { State } from '@casper-api/api-interfaces';
 import { Deployer } from 'deployer';
 import { DEPLOYER_TOKEN } from '@casper-util/wasm';
 import { PublicKey, accountHashToBase64Key } from 'casper-rust-wasm-sdk';
+import { DEPLOYER_ANALYTICS, DeployerAnalytics } from '../analytics.token';
 
 @Component({
   selector: 'casper-deployer-state-dictionary',
@@ -43,6 +45,9 @@ export class DictionaryComponent implements AfterViewInit, OnDestroy {
     private readonly resultService: ResultService,
     @Inject(DEPLOYER_TOKEN) private readonly deployer: Deployer,
     private readonly changeDetectorRef: ChangeDetectorRef,
+    @Optional()
+    @Inject(DEPLOYER_ANALYTICS)
+    private readonly analytics: DeployerAnalytics | null,
   ) {}
 
   ngAfterViewInit(): void {
@@ -65,6 +70,8 @@ export class DictionaryComponent implements AfterViewInit, OnDestroy {
   }
 
   getDictionary() {
+    this.stateRootHash &&
+      this.analytics?.track('tool_use', { tool: 'dictionary' });
     this.stateRootHash &&
       (this.getDictionarySubscription = this.deployerService
         .getDictionaryItem(

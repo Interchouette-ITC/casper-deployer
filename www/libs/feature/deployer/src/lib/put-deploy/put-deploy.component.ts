@@ -8,6 +8,7 @@ import {
   Inject,
   Input,
   OnDestroy,
+  Optional,
   Output,
   ViewChild,
 } from '@angular/core';
@@ -29,6 +30,11 @@ import { StorageService } from '@casper-util/storage';
 import { DeployService } from '@casper-util/deploy';
 import { Transaction, PublicKey, motesToCSPR } from 'casper-rust-wasm-sdk';
 import { WalletService } from '@casper-util/wallet';
+import {
+  analyticsChainName,
+  DEPLOYER_ANALYTICS,
+  DeployerAnalytics,
+} from '../analytics.token';
 
 type EntrypointsType = { [key: string]: string };
 
@@ -107,6 +113,9 @@ export class PutDeployComponent implements AfterViewInit, OnDestroy {
     private readonly storageService: StorageService,
     private readonly deployService: DeployService,
     private readonly walletService: WalletService,
+    @Optional()
+    @Inject(DEPLOYER_ANALYTICS)
+    private readonly analytics: DeployerAnalytics | null,
   ) {
     this.gasFee = this.config['gasFee'];
     this.TTL = this.config['TTL'];
@@ -268,6 +277,7 @@ export class PutDeployComponent implements AfterViewInit, OnDestroy {
         this.connect.emit();
         return;
       }
+      this.analytics?.track('transaction_sign');
       const signedTransaction = new Transaction(signedTransactionToJson);
       if (signedTransaction && !signedTransaction.verify()) {
         this.toastr.warning(
@@ -287,28 +297,7 @@ export class PutDeployComponent implements AfterViewInit, OnDestroy {
         );
         return JSON.stringify(transaction);
       }
-      this.deployerService
-        .putTransaction(JSON.stringify(transaction), this.apiUrl)
-        .subscribe((result: string | TransactionReturn) => {
-          const transaction_hash = (result as TransactionReturn)
-            .transaction_hash;
-          transaction_hash &&
-            this.resultService.setResult<string>(
-              'Transaction Hash',
-              transaction_hash || (result as string),
-            );
-          if (transaction_hash) {
-            this.deployerService.setState({
-              transaction_hash,
-              deploy_hash: transaction_hash,
-            });
-            this.watcherService.watchTransaction(transaction_hash, this.apiUrl);
-            this.storageService.setState({
-              transaction_hash,
-              deploy_hash: transaction_hash,
-            });
-          }
-        });
+      this.submitTransaction(JSON.stringify(transaction));
     } catch (err) {
       console.error(err);
     }
@@ -352,27 +341,7 @@ export class PutDeployComponent implements AfterViewInit, OnDestroy {
     if (!this.loadedSignedTransaction) {
       return;
     }
-    this.deployerService
-      .putTransaction(this.loadedSignedTransaction, this.apiUrl)
-      .subscribe((result: string | TransactionReturn) => {
-        const transaction_hash = (result as TransactionReturn).transaction_hash;
-        transaction_hash &&
-          this.resultService.setResult<string>(
-            'Transaction Hash',
-            transaction_hash || (result as string),
-          );
-        if (transaction_hash) {
-          this.deployerService.setState({
-            transaction_hash,
-            deploy_hash: transaction_hash,
-          });
-          this.watcherService.watchTransaction(transaction_hash, this.apiUrl);
-          this.storageService.setState({
-            transaction_hash,
-            deploy_hash: transaction_hash,
-          });
-        }
-      });
+    this.submitTransaction(this.loadedSignedTransaction);
   }
 
   resetFirstForm($event: Event) {
@@ -452,6 +421,7 @@ export class PutDeployComponent implements AfterViewInit, OnDestroy {
     this.animate = false;
     this.resetSecondForm();
     this.deployerService.setState({ has_wasm: true });
+    this.wasm && this.analytics?.track('wasm_file_load');
     this.changeDetectorRef.markForCheck();
   }
 
@@ -598,6 +568,63 @@ export class PutDeployComponent implements AfterViewInit, OnDestroy {
     } else if (this.sessionHash) {
       this.getEntryPoints('', this.sessionHash);
     }
+  }
+
+  private submitTransaction(signedTransaction: string): void {
+    const params = this.deployEventParams();
+    this.analytics?.track('deploy_submit', params);
+    this.deployerService
+      .putTransaction(signedTransaction, this.apiUrl)
+      .subscribe({
+        next: (result: string | TransactionReturn) => {
+          const transaction_hash = (result as TransactionReturn)
+            .transaction_hash;
+          transaction_hash &&
+            this.resultService.setResult<string>(
+              'Transaction Hash',
+              transaction_hash || (result as string),
+            );
+          if (transaction_hash) {
+            this.deployerService.setState({
+              transaction_hash,
+              deploy_hash: transaction_hash,
+            });
+            this.watcherService.watchTransaction(
+              transaction_hash,
+              this.apiUrl,
+              (ok) =>
+                this.analytics?.track(
+                  ok ? 'deploy_success' : 'deploy_error',
+                  params,
+                ),
+            );
+            this.storageService.setState({
+              transaction_hash,
+              deploy_hash: transaction_hash,
+            });
+          } else {
+            this.analytics?.track('deploy_error', params);
+          }
+        },
+        error: () => {
+          this.analytics?.track('deploy_error', params);
+        },
+      });
+  }
+
+  private deployEventParams(): {
+    chain_name: 'mainnet' | 'testnet' | 'other';
+    kind: 'deploy' | 'transaction';
+    has_wasm: boolean;
+  } {
+    const chainName =
+      this.chainNameElt?.nativeElement.value?.trim() || this.chain_name;
+    const hasWasm = !!this.wasm;
+    return {
+      chain_name: analyticsChainName(chainName),
+      kind: hasWasm ? 'deploy' : 'transaction',
+      has_wasm: hasWasm,
+    };
   }
 
   private isFormValid() {

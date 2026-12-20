@@ -5,6 +5,7 @@ import {
   Component,
   Inject,
   OnDestroy,
+  Optional,
   ViewChild,
   DOCUMENT,
 } from '@angular/core';
@@ -16,6 +17,7 @@ import { ResultService } from '../result/result.service';
 import { EnvironmentConfig, ENV_CONFIG } from '@casper-util/config';
 import { RouteurHubService } from '@casper-util/routeur-hub';
 import { StorageService } from '@casper-util/storage';
+import { DEPLOYER_ANALYTICS, DeployerAnalytics } from '../analytics.token';
 
 @Component({
   selector: 'casper-deployer-state-root-hash',
@@ -50,6 +52,9 @@ export class StateRootHashComponent implements OnDestroy, AfterViewInit {
     private readonly routeurHubService: RouteurHubService,
     private readonly changeDetectorRef: ChangeDetectorRef,
     private readonly storageService: StorageService,
+    @Optional()
+    @Inject(DEPLOYER_ANALYTICS)
+    private readonly analytics: DeployerAnalytics | null,
   ) {
     this.window = this.document.defaultView;
     this.defaults = this.buildDefaults();
@@ -141,6 +146,11 @@ export class StateRootHashComponent implements OnDestroy, AfterViewInit {
       this.deployerService.setState({ chain_name });
       this.routeurHubService.setHubState({ chain_name });
     }
+  }
+
+  requestStateRootHash(): void {
+    this.analytics?.track('tool_use', { tool: 'state_root_hash' });
+    this.getStateRootHash();
   }
 
   getStateRootHash(): void {
@@ -247,9 +257,7 @@ export class StateRootHashComponent implements OnDestroy, AfterViewInit {
   /** Casper gossip/network peers from info_get_peers are typically :35000. */
   private isGossipPeerUrl(apiUrl: string): boolean {
     try {
-      const url = new URL(
-        apiUrl.includes('://') ? apiUrl : `http://${apiUrl}`,
-      );
+      const url = new URL(apiUrl.includes('://') ? apiUrl : `http://${apiUrl}`);
       return url.port === '35000';
     } catch {
       return /:35000(?:\/|$)/.test(apiUrl);
@@ -259,9 +267,7 @@ export class StateRootHashComponent implements OnDestroy, AfterViewInit {
   private peersSourceFor(apiUrl: string): string {
     if (this.isGossipPeerUrl(apiUrl)) {
       return (
-        this.peersSourceUrl ||
-        this.config['default_node_testnet'] ||
-        apiUrl
+        this.peersSourceUrl || this.config['default_node_testnet'] || apiUrl
       );
     }
     return apiUrl;

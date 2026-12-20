@@ -20,7 +20,11 @@ export class WatcherService {
     @Inject(SDK_TOKEN) private readonly sdk: SDK,
   ) {}
 
-  async watchTransaction(transactionHash: string, apiUrl?: string) {
+  async watchTransaction(
+    transactionHash: string,
+    apiUrl?: string,
+    onSettled?: (ok: boolean) => void,
+  ) {
     const sseTarget = this.toSseTarget(apiUrl);
     const proxyBase =
       (!isDevMode() && this.config['events_url_default']) ||
@@ -32,8 +36,16 @@ export class WatcherService {
     ].join('');
 
     const watcher = this.sdk.watchTransaction(eventsUrl);
+    let settled = false;
+    const settle = (ok: boolean) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      onSettled?.(ok);
+    };
     try {
-      const eventHandlerFn = this.getEventHandlerFn(transactionHash);
+      const eventHandlerFn = this.getEventHandlerFn(transactionHash, settle);
       const subscription: Subscription = new Subscription(
         transactionHash,
         eventHandlerFn,
@@ -51,6 +63,7 @@ export class WatcherService {
       watcher.stop();
       watcher.unsubscribe(transactionHash);
       console.error(err);
+      settle(false);
     }
   }
 
@@ -113,7 +126,10 @@ export class WatcherService {
     );
   }
 
-  private getEventHandlerFn(transactionHash: string) {
+  private getEventHandlerFn(
+    transactionHash: string,
+    onSettled?: (ok: boolean) => void,
+  ) {
     const eventHandlerFn = (eventParseResult: EventParseResult) => {
       if (eventParseResult.err) {
         this.toastr.error(
@@ -121,6 +137,7 @@ export class WatcherService {
           '<b>Transaction not successful!</b>',
         );
         console.error(eventParseResult);
+        onSettled?.(false);
         return;
       }
 
@@ -136,6 +153,7 @@ export class WatcherService {
         <br><b>Cost:</b> ${processed.execution_result.Success.cost} motes`,
           'Transaction successful!',
         );
+        onSettled?.(true);
       } else {
         this.toastr.warning(
           `<b>Hash:</b>
@@ -145,6 +163,7 @@ export class WatcherService {
         <br><b>Error:</b> "<b>${processed?.execution_result?.Failure?.error_message}"</b>`,
           '<b>Transaction warning!<b>',
         );
+        onSettled?.(false);
       }
     };
     return eventHandlerFn;
