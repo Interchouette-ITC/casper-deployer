@@ -5,7 +5,9 @@ import {
   Component,
   ElementRef,
   EventEmitter,
+  Inject,
   OnDestroy,
+  Optional,
   Output,
   ViewChild,
 } from '@angular/core';
@@ -16,6 +18,7 @@ import { State } from '@casper-api/api-interfaces';
 import { ResultService } from '../result/result.service';
 import { StorageService } from '@casper-util/storage';
 import { GetTransactionResult } from 'casper-rust-wasm-sdk';
+import { DEPLOYER_ANALYTICS, DeployerAnalytics } from '../analytics.token';
 
 @Component({
   selector: 'casper-deployer-get-deploy',
@@ -39,6 +42,9 @@ export class GetDeployComponent implements OnDestroy, AfterViewInit {
     private readonly resultService: ResultService,
     private readonly changeDetectorRef: ChangeDetectorRef,
     private readonly storageService: StorageService,
+    @Optional()
+    @Inject(DEPLOYER_ANALYTICS)
+    private readonly analytics: DeployerAnalytics | null,
   ) {}
 
   ngOnDestroy() {
@@ -69,6 +75,8 @@ export class GetDeployComponent implements OnDestroy, AfterViewInit {
     const transaction_hash = this.getDeployElt.nativeElement.value
       .replace('deploy-', '')
       .replace('transaction-', '');
+    transaction_hash &&
+      this.analytics?.track('tool_use', { tool: 'get_deploy' });
     transaction_hash &&
       (this.getDeploySubscription = this.deployerService
         .getTransaction(transaction_hash, this.apiUrl)

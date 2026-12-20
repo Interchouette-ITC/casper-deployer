@@ -1,0 +1,16 @@
+@if (visible) {
+  <aside class="consent" role="dialog" aria-label="Cookie consent">
+    <p>
+      Analytics cookies stay off until you accept. Reject to keep measurement
+      cookieless.
+    </p>
+    <div class="consent-actions">
+      <button type="button" class="consent-reject" (click)="reject()">
+        Reject
+      </button>
+      <button type="button" class="consent-accept" (click)="accept()">
+        Accept
+      </button>
+    </div>
+  </aside>
+}

@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Inject,
   OnDestroy,
   OnInit,
+  Optional,
 } from '@angular/core';
 
 import { StateRootHashComponent } from '../state-root-hash/state-root-hash.component';
@@ -22,6 +24,7 @@ import { Subscription } from 'rxjs';
 import { ArgBuilderComponent } from '../arg-builder/arg-builder.component';
 import { DeployerService } from '@casper-data/data-access-deployer';
 import { DeployService } from '@casper-util/deploy';
+import { DEPLOYER_ANALYTICS, DeployerAnalytics } from '../analytics.token';
 
 @Component({
   selector: 'casper-deployer',
@@ -37,8 +40,8 @@ import { DeployService } from '@casper-util/deploy';
     PutDeployComponent,
     ResultComponent,
     DictionaryComponent,
-    ArgBuilderComponent
-],
+    ArgBuilderComponent,
+  ],
   providers: [ResultService, DeployerService, DeployService],
   templateUrl: './deployer.component.html',
   styleUrls: ['./deployer.component.scss'],
@@ -53,6 +56,9 @@ export class DeployerComponent implements OnInit, OnDestroy {
   constructor(
     private readonly deployerService: DeployerService,
     private readonly routeurHubService: RouteurHubService,
+    @Optional()
+    @Inject(DEPLOYER_ANALYTICS)
+    private readonly analytics: DeployerAnalytics | null,
   ) {}
 
   ngOnInit(): void {
@@ -79,6 +85,7 @@ export class DeployerComponent implements OnInit, OnDestroy {
 
   edit() {
     this.isBuilderOpened = true;
+    this.analytics?.track('arg_builder_open');
   }
 
   closeBuilder() {

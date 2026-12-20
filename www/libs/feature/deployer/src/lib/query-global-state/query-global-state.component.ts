@@ -7,6 +7,7 @@ import {
   EventEmitter,
   Inject,
   OnDestroy,
+  Optional,
   Output,
   ViewChild,
 } from '@angular/core';
@@ -24,6 +25,7 @@ import { ResultService } from '../result/result.service';
 import { EnvironmentConfig, ENV_CONFIG } from '@casper-util/config';
 import { StorageService } from '@casper-util/storage';
 import { PublicKey } from 'casper-rust-wasm-sdk';
+import { DEPLOYER_ANALYTICS, DeployerAnalytics } from '../analytics.token';
 
 @Component({
   selector: 'casper-deployer-query-global-state',
@@ -57,6 +59,9 @@ export class QueryGlobalStateComponent implements AfterViewInit, OnDestroy {
     private readonly changeDetectorRef: ChangeDetectorRef,
     @Inject(ENV_CONFIG) public readonly config: EnvironmentConfig,
     private readonly storageService: StorageService,
+    @Optional()
+    @Inject(DEPLOYER_ANALYTICS)
+    private readonly analytics: DeployerAnalytics | null,
   ) {}
 
   ngAfterViewInit(): void {
@@ -107,6 +112,9 @@ export class QueryGlobalStateComponent implements AfterViewInit, OnDestroy {
     newkey && (this.keyElt.nativeElement.value = newkey);
     const path = this.normalizedPath();
     this.pathElt.nativeElement.value = path;
+    if (!no_result && newkey && this.stateRootHash) {
+      this.analytics?.track('tool_use', { tool: 'query_global_state' });
+    }
     newkey &&
       this.stateRootHash &&
       (this.getBlockStateSubscription = this.deployerService

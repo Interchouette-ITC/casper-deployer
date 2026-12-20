@@ -22,7 +22,14 @@ import { StorageService } from '@casper-util/storage';
 import { DeployerService } from '@casper-data/data-access-deployer';
 import { motesToCSPR } from 'casper-rust-wasm-sdk';
 import { WalletService } from '@casper-util/wallet';
-const imports = [CommonModule, HeaderComponent, DeployerComponent];
+import { AnalyticsService } from './analytics.service';
+import { ConsentBannerComponent } from './consent-banner.component';
+const imports = [
+  CommonModule,
+  HeaderComponent,
+  DeployerComponent,
+  ConsentBannerComponent,
+];
 
 @Component({
   selector: 'casper-root',
@@ -66,9 +73,11 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewInit {
     private readonly deployerService: DeployerService,
     private readonly walletService: WalletService,
     private readonly renderer: Renderer2,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   async ngOnInit(): Promise<void> {
+    this.analytics.init();
     this.setRouteurHubSubscriptions();
     this.window = this.document.defaultView;
     this.eventTypes = (this.window as any)?.CasperWalletEventTypes;
@@ -103,16 +112,22 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   async connect() {
+    const connecting = !this.isConnected;
     try {
       if (!this.isConnected) {
         await this.getActivePublicKey();
         this.isConnected = await this.walletService.isConnected();
         this.isConnected && (await this.refreshData());
+        connecting &&
+          this.analytics.track('wallet_connect', {
+            result: this.isConnected ? 'success' : 'fail',
+          });
       } else {
         await this.walletService.switchAccount();
       }
     } catch (error) {
       console.error(error);
+      connecting && this.analytics.track('wallet_connect', { result: 'fail' });
     }
   }
 
