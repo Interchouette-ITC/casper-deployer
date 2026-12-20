@@ -4,7 +4,7 @@
   "license": "MIT",
   "scripts": {
     "ng": "nx",
-    "postinstall": "node ./decorate-angular-cli.js && patch-package",
+    "postinstall": "node ./decorate-angular-cli.js && node ./apply-patches.js",
     "start": "npm run start:dev",
     "start:dev": "nx run-many --target=serve --projects=api,frontend --parallel",
     "start:prod": "nx run-many --target=serve --projects=api,frontend --parallel --configuration=production",
