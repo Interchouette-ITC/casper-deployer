@@ -6,7 +6,7 @@ WORKDIR /app
 COPY casper-rust-wasm-sdk ./casper-rust-wasm-sdk
 COPY ceps-client-wasm-schema ./ceps-client-wasm-schema
 COPY wasm ./wasm
-COPY www/package.json www/package-lock.json www/decorate-angular-cli.js ./www/
+COPY www/package.json www/package-lock.json www/decorate-angular-cli.js www/apply-patches.js ./www/
 WORKDIR /app/www
 RUN npm ci
 
@@ -20,7 +20,7 @@ FROM node:24-alpine AS production
 WORKDIR /app/www
 
 COPY --from=build /app/www/dist ./dist
-COPY --from=build /app/www/package.json /app/www/package-lock.json /app/www/decorate-angular-cli.js ./
+COPY --from=build /app/www/package.json /app/www/package-lock.json /app/www/decorate-angular-cli.js /app/www/apply-patches.js ./
 
 # Keep runtime dependencies on the same lockfile as the build stage.
 # Local file: entries become broken symlinks here.
