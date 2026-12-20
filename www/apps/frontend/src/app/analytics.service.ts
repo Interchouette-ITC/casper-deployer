@@ -123,7 +123,7 @@ export class AnalyticsService implements DeployerAnalytics {
     }
     this.storageBound = true;
     win.addEventListener('storage', (event: StorageEvent) => {
-      if (event.key !== CONSENT_STORAGE_KEY) {
+      if (event.key !== null && event.key !== CONSENT_STORAGE_KEY) {
         return;
       }
       const stored = this.readConsent();
