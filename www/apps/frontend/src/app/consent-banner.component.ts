@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  OnDestroy,
   OnInit,
 } from '@angular/core';
 import { AnalyticsService } from './analytics.service';
@@ -13,8 +14,9 @@ import { AnalyticsService } from './analytics.service';
   styleUrls: ['./consent-banner.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ConsentBannerComponent implements OnInit {
+export class ConsentBannerComponent implements OnInit, OnDestroy {
   visible = false;
+  private unlisten?: () => void;
 
   constructor(
     private readonly analytics: AnalyticsService,
@@ -23,6 +25,14 @@ export class ConsentBannerComponent implements OnInit {
 
   ngOnInit(): void {
     this.visible = this.analytics.needsBanner();
+    this.unlisten = this.analytics.onConsentChange(() => {
+      this.visible = this.analytics.needsBanner();
+      this.changeDetectorRef.markForCheck();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.unlisten?.();
   }
 
   accept(): void {

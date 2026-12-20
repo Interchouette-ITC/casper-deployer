@@ -35,6 +35,10 @@ export class AnalyticsService implements DeployerAnalytics {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly doc = inject(DOCUMENT);
   private booted = false;
+  private readonly consentListeners = new Set<
+    (choice: 'granted' | 'denied' | null) => void
+  >();
+  private storageBound = false;
 
   /** Load GA4 on the production host with Consent Mode v2 defaults. */
   init(): void {
@@ -48,6 +52,7 @@ export class AnalyticsService implements DeployerAnalytics {
     this.installStub();
     window.gtag?.('consent', 'default', { ...CONSENT_DENIED });
     this.applySavedConsent();
+    this.listenForConsentStorage();
     this.ensureScript();
     window.gtag?.('js', new Date());
     window.gtag?.('config', GA_MEASUREMENT_ID, { send_page_view: false });
@@ -68,11 +73,20 @@ export class AnalyticsService implements DeployerAnalytics {
   grantAnalytics(): void {
     this.persistConsent('granted');
     this.updateConsent('granted');
+    this.notifyConsent('granted');
   }
 
   denyAnalytics(): void {
     this.persistConsent('denied');
     this.updateConsent('denied');
+    this.notifyConsent('denied');
+  }
+
+  onConsentChange(
+    listener: (choice: 'granted' | 'denied' | null) => void,
+  ): () => void {
+    this.consentListeners.add(listener);
+    return () => this.consentListeners.delete(listener);
   }
 
   track(event: string, params?: AnalyticsParams): void {
@@ -99,6 +113,32 @@ export class AnalyticsService implements DeployerAnalytics {
     const stored = this.readConsent();
     if (stored) {
       this.updateConsent(stored);
+    }
+  }
+
+  private listenForConsentStorage(): void {
+    const win = this.doc.defaultView;
+    if (!win || this.storageBound) {
+      return;
+    }
+    this.storageBound = true;
+    win.addEventListener('storage', (event: StorageEvent) => {
+      if (event.key !== CONSENT_STORAGE_KEY) {
+        return;
+      }
+      const stored = this.readConsent();
+      if (stored) {
+        this.updateConsent(stored);
+      } else {
+        this.updateConsent('denied');
+      }
+      this.notifyConsent(stored);
+    });
+  }
+
+  private notifyConsent(choice: 'granted' | 'denied' | null): void {
+    for (const listener of this.consentListeners) {
+      listener(choice);
     }
   }
 

@@ -31,9 +31,10 @@ import { DeployService } from '@casper-util/deploy';
 import { Transaction, PublicKey, motesToCSPR } from 'casper-rust-wasm-sdk';
 import { WalletService } from '@casper-util/wallet';
 import {
-  analyticsChainName,
+  analyticsFromTransactionJson,
   DEPLOYER_ANALYTICS,
   DeployerAnalytics,
+  DeployAnalyticsParams,
 } from '../analytics.token';
 
 type EntrypointsType = { [key: string]: string };
@@ -571,60 +572,63 @@ export class PutDeployComponent implements AfterViewInit, OnDestroy {
   }
 
   private submitTransaction(signedTransaction: string): void {
-    const params = this.deployEventParams();
+    const params = this.deployEventParams(signedTransaction);
+    const apiUrl = this.apiUrl;
     this.analytics?.track('deploy_submit', params);
-    this.deployerService
-      .putTransaction(signedTransaction, this.apiUrl)
-      .subscribe({
-        next: (result: string | TransactionReturn) => {
-          const transaction_hash = (result as TransactionReturn)
-            .transaction_hash;
-          transaction_hash &&
-            this.resultService.setResult<string>(
-              'Transaction Hash',
-              transaction_hash || (result as string),
-            );
-          if (transaction_hash) {
-            this.deployerService.setState({
-              transaction_hash,
-              deploy_hash: transaction_hash,
-            });
-            this.watcherService.watchTransaction(
-              transaction_hash,
-              this.apiUrl,
-              (ok) =>
-                this.analytics?.track(
-                  ok ? 'deploy_success' : 'deploy_error',
-                  params,
-                ),
-            );
-            this.storageService.setState({
-              transaction_hash,
-              deploy_hash: transaction_hash,
-            });
-          } else {
-            this.analytics?.track('deploy_error', params);
-          }
-        },
-        error: () => {
+    this.deployerService.putTransaction(signedTransaction, apiUrl).subscribe({
+      next: (result: string | TransactionReturn) => {
+        const transaction_hash = (result as TransactionReturn).transaction_hash;
+        transaction_hash &&
+          this.resultService.setResult<string>(
+            'Transaction Hash',
+            transaction_hash || (result as string),
+          );
+        if (transaction_hash) {
+          this.deployerService.setState({
+            transaction_hash,
+            deploy_hash: transaction_hash,
+          });
+          this.watcherService.watchTransaction(
+            transaction_hash,
+            apiUrl,
+            (outcome) => {
+              if (outcome === 'unobserved') {
+                return;
+              }
+              this.analytics?.track(
+                outcome === 'success' ? 'deploy_success' : 'deploy_error',
+                params,
+              );
+            },
+          );
+          this.storageService.setState({
+            transaction_hash,
+            deploy_hash: transaction_hash,
+          });
+        } else {
           this.analytics?.track('deploy_error', params);
-        },
-      });
+        }
+      },
+      error: () => {
+        this.analytics?.track('deploy_error', params);
+      },
+    });
   }
 
-  private deployEventParams(): {
-    chain_name: 'mainnet' | 'testnet' | 'other';
-    kind: 'deploy' | 'transaction';
-    has_wasm: boolean;
-  } {
-    const chainName =
-      this.chainNameElt?.nativeElement.value?.trim() || this.chain_name;
-    const hasWasm = !!this.wasm;
-    return {
-      chain_name: analyticsChainName(chainName),
-      kind: hasWasm ? 'deploy' : 'transaction',
-      has_wasm: hasWasm,
-    };
+  private deployEventParams(signedTransaction: string): DeployAnalyticsParams {
+    let json: unknown;
+    try {
+      json = JSON.parse(signedTransaction);
+    } catch {
+      json = undefined;
+    }
+    try {
+      const tx = new Transaction(json);
+      json = tx.toJson() || json;
+    } catch {
+      /* keep parsed JSON */
+    }
+    return analyticsFromTransactionJson(json);
   }
 
   private isFormValid() {

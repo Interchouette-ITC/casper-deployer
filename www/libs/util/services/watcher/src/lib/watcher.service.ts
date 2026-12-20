@@ -9,6 +9,8 @@ import {
   TransactionProcessed,
 } from 'casper-rust-wasm-sdk';
 
+export type WatchOutcome = 'success' | 'failure' | 'unobserved';
+
 @Injectable()
 export class WatcherService {
   private readonly events = 'events';
@@ -23,7 +25,7 @@ export class WatcherService {
   async watchTransaction(
     transactionHash: string,
     apiUrl?: string,
-    onSettled?: (ok: boolean) => void,
+    onSettled?: (outcome: WatchOutcome) => void,
   ) {
     const sseTarget = this.toSseTarget(apiUrl);
     const proxyBase =
@@ -37,12 +39,12 @@ export class WatcherService {
 
     const watcher = this.sdk.watchTransaction(eventsUrl);
     let settled = false;
-    const settle = (ok: boolean) => {
+    const settle = (outcome: WatchOutcome) => {
       if (settled) {
         return;
       }
       settled = true;
-      onSettled?.(ok);
+      onSettled?.(outcome);
     };
     try {
       const eventHandlerFn = this.getEventHandlerFn(transactionHash, settle);
@@ -58,12 +60,13 @@ export class WatcherService {
       <br><b>Waiting for process...</b>`,
         'Transaction accepted!',
       );
-      await watcher.start();
+      const result = await watcher.start();
+      this.settleFromStartResult(result, settle);
     } catch (err) {
       watcher.stop();
       watcher.unsubscribe(transactionHash);
       console.error(err);
-      settle(false);
+      settle('unobserved');
     }
   }
 
@@ -128,7 +131,7 @@ export class WatcherService {
 
   private getEventHandlerFn(
     transactionHash: string,
-    onSettled?: (ok: boolean) => void,
+    onSettled?: (outcome: WatchOutcome) => void,
   ) {
     const eventHandlerFn = (eventParseResult: EventParseResult) => {
       if (eventParseResult.err) {
@@ -137,7 +140,7 @@ export class WatcherService {
           '<b>Transaction not successful!</b>',
         );
         console.error(eventParseResult);
-        onSettled?.(false);
+        onSettled?.('unobserved');
         return;
       }
 
@@ -153,7 +156,7 @@ export class WatcherService {
         <br><b>Cost:</b> ${processed.execution_result.Success.cost} motes`,
           'Transaction successful!',
         );
-        onSettled?.(true);
+        onSettled?.('success');
       } else {
         this.toastr.warning(
           `<b>Hash:</b>
@@ -163,9 +166,53 @@ export class WatcherService {
         <br><b>Error:</b> "<b>${processed?.execution_result?.Failure?.error_message}"</b>`,
           '<b>Transaction warning!<b>',
         );
-        onSettled?.(false);
+        onSettled?.('failure');
       }
     };
     return eventHandlerFn;
+  }
+
+  /** SDK start() fulfills with error results instead of rejecting. */
+  private settleFromStartResult(
+    result: unknown,
+    settle: (outcome: WatchOutcome) => void,
+  ): void {
+    const items = this.startResultItems(result);
+    if (items.some((item) => this.resultError(item))) {
+      settle('unobserved');
+      return;
+    }
+    for (const item of items) {
+      const processed = this.getProcessed(item);
+      if (processed?.execution_result?.Success) {
+        settle('success');
+        return;
+      }
+      if (processed) {
+        settle('failure');
+        return;
+      }
+    }
+    settle('unobserved');
+  }
+
+  private startResultItems(result: unknown): EventParseResult[] {
+    if (result == null) {
+      return [];
+    }
+    if (Array.isArray(result)) {
+      return result.filter(
+        (item): item is EventParseResult => !!item && typeof item === 'object',
+      );
+    }
+    if (typeof result === 'object') {
+      return [result as EventParseResult];
+    }
+    return [];
+  }
+
+  private resultError(item: EventParseResult): boolean {
+    const err = item.err;
+    return typeof err === 'string' && err.length > 0;
   }
 }
