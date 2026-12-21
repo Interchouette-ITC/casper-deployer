@@ -94,7 +94,7 @@
     "jsonc-eslint-parser": "^3.3.0",
     "nx": "24.1.1",
     "patch-package": "^8.0.1",
-    "postcss": "^8.5.33",
+    "postcss": "^8.5.35",
     "prettier": "^3.10.1",
     "tailwindcss": "^4.3.5",
     "ts-jest": "^29.4.15",
