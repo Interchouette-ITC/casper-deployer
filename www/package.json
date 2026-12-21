@@ -80,7 +80,7 @@
     "@types/jest": "30.0.0",
     "@types/node": "26.6.6",
     "@typescript-eslint/eslint-plugin": "^8.73.0",
-    "@typescript-eslint/parser": "^8.73.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "angular-eslint": "^22.8.0",
     "arraybuffer-loader": "^1.0.8",
     "autoprefixer": "^10.7.0",
