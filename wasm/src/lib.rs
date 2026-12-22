@@ -1,9 +1,9 @@
 mod utils;
 
-use base64::{engine::general_purpose, Engine as _};
+use base64::{Engine as _, engine::general_purpose};
+use casper_types::Key;
 use casper_types::account::AccountHash;
 use casper_types::bytesrepr::ToBytes;
-use casper_types::Key;
 use utils::js_log::atob;
 use utils::js_log::log;
 use wasm_bindgen::prelude::*;

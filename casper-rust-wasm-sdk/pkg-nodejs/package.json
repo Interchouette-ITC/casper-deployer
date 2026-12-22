@@ -1,7 +1,7 @@
 {
   "name": "casper-rust-wasm-sdk-nodejs",
   "description": "Casper Rust Wasm Web SDK",
-  "version": "2.2.2",
+  "version": "2.2.4",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

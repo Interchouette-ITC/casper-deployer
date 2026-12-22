@@ -9,7 +9,7 @@ on:
       sdk_ref:
         description: "SDK git ref (branch, tag, or SHA)"
         required: true
-        default: "dev"
+        default: "v2.2.4"
       sdk_repo:
         description: "SDK GitHub repo (owner/name)"
         required: true
@@ -45,7 +45,7 @@ jobs:
           curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
           sudo apt-get update && sudo apt-get install -y jq
 
-      - name: Ensure Binaryen 130
+      - name: Ensure Binaryen 133
         run: make -C wasm ensure-binaryen
 
       - name: Build slim browser + Node packs
@@ -57,9 +57,9 @@ jobs:
           export PATH="$(cat "${BINARYEN_PATH_FILE}"):${PATH}"
           wasm-opt --version
           wasm-pack build --target web --release --out-dir pkg . \
-            --no-default-features --features transaction,helpers,watcher
+            --no-default-features --features transaction,helpers,watcher,js
           wasm-pack build --target nodejs --release --out-dir pkg-nodejs . \
-            --no-default-features --features transaction,deploy,helpers
+            --no-default-features --features transaction,deploy,helpers,js
           jq '.name = "casper-rust-wasm-sdk-nodejs"' pkg-nodejs/package.json \
             > pkg-nodejs/package.json.tmp
           mv pkg-nodejs/package.json.tmp pkg-nodejs/package.json
@@ -90,8 +90,8 @@ jobs:
             echo
             echo "| Pack | Target | Cargo features |"
             echo "| --- | --- | --- |"
-            echo "| \`pkg/\` | browser (web) | \`transaction,helpers,watcher\` (\`--no-default-features\`) |"
-            echo "| \`pkg-nodejs/\` | Node (Nest API) | \`transaction,deploy,helpers\` (\`--no-default-features\`) |"
+            echo "| \`pkg/\` | browser (web) | \`transaction,helpers,watcher,js\` (\`--no-default-features\`) |"
+            echo "| \`pkg-nodejs/\` | Node (Nest API) | \`transaction,deploy,helpers,js\` (\`--no-default-features\`) |"
             echo
             echo "Dropped vs full default: \`binary-port\`, \`contract\`; browser also drops \`deploy\`; Node also drops \`watcher\`."
             echo
@@ -137,8 +137,8 @@ jobs:
           ## Summary
           Automated slim pack refresh from \`${{ inputs.sdk_repo }}@${{ inputs.sdk_ref }}\` (\`${{ env.sdk_sha }}\`).
 
-          - Browser \`pkg\`: \`transaction,helpers,watcher\`
-          - Node \`pkg-nodejs\`: \`transaction,deploy,helpers\`
+          - Browser \`pkg\`: \`transaction,helpers,watcher,js\`
+          - Node \`pkg-nodejs\`: \`transaction,deploy,helpers,js\`
           - Built by this repo's \`refresh-slim-sdk-packs\` workflow (consumer pull)
 
           See \`casper-rust-wasm-sdk/MANIFEST.md\`.

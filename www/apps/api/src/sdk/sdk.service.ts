@@ -19,7 +19,7 @@ export class SDKService {
       throw TypeError('node_address seems invalid');
     }
     this.node_address = node_address;
-    // SDK 2.2.2: (rpc_address, node_address?, verbosity?)
+    // SDK 2.2.4: (rpc_address, node_address?, verbosity?)
     this.casperSDK = new SDK(
       node_address || undefined,
       undefined,

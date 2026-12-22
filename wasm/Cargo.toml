@@ -5,12 +5,16 @@ edition = "2024"
 authors = ["Interchouette <contact@interchouette.net>"]
 
 [dependencies]
-wasm-bindgen = "0.2.126"
+wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4.76"
-casper-types = { version = "7.0.0", default-features = false }
+casper-types = { version = "8.0.0", default-features = false }
 js-sys = "0.3.103"
 base64 = { version = "0.23.0", default-features = false, features = ["alloc"] }
 getrandom = { version = "0.4.3", features = ["wasm_js"] }
 
 [lib]
 crate-type = ["cdylib"]
+
+# casper-types 8.0.0 is unpublished on crates.io; pin the node release.
+[patch.crates-io]
+casper-types = { git = "https://github.com/casper-network/casper-node", tag = "v2.2.4" }

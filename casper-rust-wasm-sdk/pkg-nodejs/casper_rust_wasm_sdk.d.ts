@@ -25,6 +25,23 @@ export class AccessRights {
     is_readable(): boolean;
     is_writeable(): boolean;
     constructor(access_rights: number);
+    /**
+     * Construct from bit flags; `None` if the bits are invalid.
+     */
+    static try_from_u8(access_rights: number): AccessRights | undefined;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::account::Account`].
+ */
+export class Account {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    accountHash(): AccountHash;
+    mainPurse(): URef;
+    namedKeys(): NamedKeys;
+    toJson(): any;
 }
 
 export class AccountHash {
@@ -32,7 +49,7 @@ export class AccountHash {
     [Symbol.dispose](): void;
     static fromFormattedStr(formatted_str: string): AccountHash;
     static fromPublicKey(public_key: PublicKey): AccountHash;
-    static fromUint8Array(bytes: Uint8Array): AccountHash;
+    static fromUint8Array(bytes: Uint8Array | number[]): AccountHash;
     constructor(account_hash_hex_str: string);
     toFormattedString(): string;
     toHexString(): string;
@@ -49,13 +66,44 @@ export class AccountIdentifier {
     toJson(): any;
 }
 
+/**
+ * Wasm/native wrapper around [`casper_types::AddressableEntity`].
+ */
+export class AddressableEntity {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    accountHash(): string | undefined;
+    byteCodeHash(): string;
+    entityKind(): string;
+    mainPurse(): URef;
+    packageHash(): PackageHash;
+    protocolVersion(): string;
+    toJson(): any;
+}
+
 export class AddressableEntityHash {
     free(): void;
     [Symbol.dispose](): void;
     static fromFormattedStr(formatted_str: string): AddressableEntityHash;
-    static fromUint8Array(bytes: Uint8Array): AddressableEntityHash;
+    static fromUint8Array(bytes: Uint8Array | number[]): AddressableEntityHash;
     constructor(addressable_entity_hex_str: string);
     toFormattedString(): string;
+}
+
+/**
+ * Typed view of `state_get_entity` payload for addressable-entity mode.
+ *
+ * Contains the entity body plus named keys and entry points returned by the RPC.
+ */
+export class AddressableEntityInfo {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    entity(): AddressableEntity;
+    entryPoints(): EntryPointValue[];
+    namedKeys(): NamedKeys;
+    toJson(): any;
 }
 
 export class ArgsSimple {
@@ -82,11 +130,53 @@ export class BlockIdentifier {
     toJson(): any;
 }
 
+/**
+ * Wasm/native wrapper around [`casper_types::ByteCode`].
+ */
+export class ByteCode {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    bytes(): Uint8Array;
+    isEmpty(): boolean;
+    kind(): string;
+    len(): number;
+    toJson(): any;
+}
+
 export class Bytes {
     free(): void;
     [Symbol.dispose](): void;
     static fromUint8Array(uint8_array: Uint8Array): Bytes;
     constructor();
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::CLValue`].
+ *
+ * Minimal surface for building [`crate::types::runtime_args::RuntimeArgs`].
+ * This wrapper currently focuses on runtime-args construction.
+ */
+export class CLValue {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    static fromBool(value: boolean): CLValue;
+    static fromBytes(bytes: Bytes): CLValue;
+    static fromI32(value: number): CLValue;
+    static fromI64(value: bigint): CLValue;
+    static fromKey(key: Key): CLValue;
+    static fromPublicKey(public_key: PublicKey): CLValue;
+    static fromString(value: string): CLValue;
+    static fromU128(value: string): CLValue;
+    static fromU256(value: string): CLValue;
+    static fromU32(value: number): CLValue;
+    static fromU512(value: string): CLValue;
+    static fromU64(value: bigint): CLValue;
+    static fromU8(value: number): CLValue;
+    static fromURef(uref: URef): CLValue;
+    static fromUnit(): CLValue;
+    toJson(): any;
 }
 
 export class CasperWallet {
@@ -98,6 +188,23 @@ export class CasperWallet {
     getVersion(): Promise<string>;
     isConnected(): Promise<boolean>;
     constructor();
+    /**
+     * Alias for the `sign_message` function, specifically for signing deploy hashes.
+     *
+     * This function calls `sign_message` to sign the provided deploy hash with the
+     * given or active public key.
+     *
+     * # Arguments
+     *
+     * * `deploy_hash` - The deploy hash string to be signed.
+     * * `public_key` - An optional public key string. If `None`, the active public key is used.
+     *
+     * # Returns
+     *
+     * * `Ok(String)` - The signature string.
+     * * `Err(JsError)` - An error if the signing process fails.
+     */
+    signDeployHash(deploy_hash: string, public_key?: string | null): Promise<string>;
     /**
      * Signs a deploy with the provided or active public key.
      *
@@ -127,23 +234,6 @@ export class CasperWallet {
      */
     signDeploy(deploy: Deploy, public_key?: string | null): Promise<Deploy>;
     /**
-     * Alias for the `sign_message` function, specifically for signing deploy hashes.
-     *
-     * This function calls `sign_message` to sign the provided deploy hash with the
-     * given or active public key.
-     *
-     * # Arguments
-     *
-     * * `deploy_hash` - The deploy hash string to be signed.
-     * * `public_key` - An optional public key string. If `None`, the active public key is used.
-     *
-     * # Returns
-     *
-     * * `Ok(String)` - The signature string.
-     * * `Err(JsError)` - An error if the signing process fails.
-     */
-    signDeployHash(deploy_hash: string, public_key?: string | null): Promise<string>;
-    /**
      * Signs a message with the provided or active public key.
      *
      * This function requests a connection to the wallet, retrieves the public key
@@ -169,7 +259,6 @@ export class CasperWallet {
      * * The signing is cancelled by the user.
      */
     signMessage(message: string, public_key?: string | null): Promise<string>;
-    signTransaction(transaction: Transaction, public_key?: string | null): Promise<Transaction>;
     /**
      * Alias for the `sign_message` function, specifically for signing transaction hashes.
      *
@@ -187,25 +276,72 @@ export class CasperWallet {
      * * `Err(JsError)` - An error if the signing process fails.
      */
     signTransactionHash(transaction_hash: string, public_key?: string | null): Promise<string>;
+    signTransaction(transaction: Transaction, public_key?: string | null): Promise<Transaction>;
     switchAccount(): Promise<boolean>;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::contracts::Contract`].
+ */
+export class Contract {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    contractPackageHash(): ContractPackageHash;
+    contractWasmHash(): string;
+    entryPoint(name: string): EntryPoint | undefined;
+    entryPoints(): EntryPoints;
+    hasEntryPoint(name: string): boolean;
+    namedKeys(): NamedKeys;
+    protocolVersion(): string;
+    toJson(): any;
 }
 
 export class ContractHash {
     free(): void;
     [Symbol.dispose](): void;
     static fromFormattedStr(formatted_str: string): ContractHash;
-    static fromUint8Array(bytes: Uint8Array): ContractHash;
+    static fromUint8Array(bytes: Uint8Array | number[]): ContractHash;
     constructor(contract_hash_hex_str: string);
     toFormattedString(): string;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::contracts::ContractPackage`].
+ */
+export class ContractPackage {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    accessKey(): URef;
+    currentContractHash(): ContractHash | undefined;
+    isLocked(): boolean;
+    /**
+     * Versions / groups / lock metadata as JSON for escape-hatch parsing.
+     */
+    toJson(): any;
 }
 
 export class ContractPackageHash {
     free(): void;
     [Symbol.dispose](): void;
     static fromFormattedStr(formatted_str: string): ContractPackageHash;
-    static fromUint8Array(bytes: Uint8Array): ContractPackageHash;
+    static fromUint8Array(bytes: Uint8Array | number[]): ContractPackageHash;
     constructor(contract_package_hash_hex_str: string);
     toFormattedString(): string;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::ContractWasm`].
+ */
+export class ContractWasm {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    bytes(): Uint8Array;
+    isEmpty(): boolean;
+    len(): number;
+    toJson(): any;
 }
 
 export class Deploy {
@@ -215,8 +351,8 @@ export class Deploy {
     account(): string;
     addArg(js_value_arg: any, secret_key?: string | null): Deploy;
     addSignature(public_key: string, signature: string): Deploy;
-    approvals(): any;
     approvalsHash(): any;
+    approvals(): any;
     args(): any;
     byName(): string | undefined;
     chainName(): string;
@@ -226,8 +362,8 @@ export class Deploy {
     isExpired(): boolean;
     isModuleBytes(): boolean;
     isStandardPayment(phase: number): boolean;
-    isStoredContract(): boolean;
     isStoredContractPackage(): boolean;
+    isStoredContract(): boolean;
     isTransfer(): boolean;
     isValid(): boolean;
     constructor(deploy: any);
@@ -242,8 +378,8 @@ export class Deploy {
     withHash(hash: ContractHash, secret_key?: string | null): Deploy;
     withModuleBytes(module_bytes: Bytes, secret_key?: string | null): Deploy;
     withPackageHash(package_hash: ContractPackageHash, secret_key?: string | null): Deploy;
-    withPayment(payment: any, secret_key?: string | null): Deploy;
     static withPaymentAndSession(deploy_params: DeployStrParams, session_params: SessionStrParams, payment_params: PaymentStrParams): Deploy;
+    withPayment(payment: any, secret_key?: string | null): Deploy;
     withSecretKey(secret_key?: string | null): Deploy;
     withSession(session: any, secret_key?: string | null): Deploy;
     withStandardPayment(amount: string, secret_key?: string | null): Deploy;
@@ -260,6 +396,22 @@ export class DeployHash {
     constructor(deploy_hash_hex_str: string);
     toJson(): any;
     toString(): string;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::DeployInfo`].
+ */
+export class DeployInfo {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    deployHash(): string;
+    fromAccount(): AccountHash;
+    gas(): string;
+    source(): URef;
+    toJson(): any;
+    transferAddrs(): string[];
+    transferCount(): number;
 }
 
 export class DeployStrParams {
@@ -285,7 +437,7 @@ export class DeployStrParams {
 export class DictionaryAddr {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(bytes: Uint8Array);
+    constructor(bytes: Uint8Array | number[]);
 }
 
 export class DictionaryItemIdentifier {
@@ -315,7 +467,7 @@ export class DictionaryItemStrParams {
 export class Digest {
     free(): void;
     [Symbol.dispose](): void;
-    static fromRaw(bytes: Uint8Array): Digest;
+    static fromRaw(bytes: Uint8Array | number[]): Digest;
     static fromString(digest_hex_str: string): Digest;
     constructor(digest_hex_str: string);
     toJson(): any;
@@ -343,6 +495,65 @@ export class EntityIdentifier {
     toJson(): any;
 }
 
+/**
+ * Dual-mode `state_get_entity` result body.
+ *
+ * - Addressable-entity mode (`enable_addressable_entity = true`): `AddressableEntity`
+ * - Legacy mode (default in NCTL/CI): `LegacyAccount` (node may serialize as `Account`)
+ */
+export class EntityOrAccount {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    asAddressableEntity(): AddressableEntityInfo | undefined;
+    asLegacyAccount(): Account | undefined;
+    toJson(): any;
+    variant(): string;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::contracts::EntryPoint`].
+ */
+export class EntryPoint {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    entryPointType(): string;
+    name(): string;
+    /**
+     * Nested args / access / return type as JSON for escape-hatch parsing.
+     */
+    toJson(): any;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::EntryPointValue`].
+ */
+export class EntryPointValue {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    entryPointType(): string | undefined;
+    name(): string | undefined;
+    toJson(): any;
+    variant(): string;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::contracts::EntryPoints`].
+ */
+export class EntryPoints {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    get(name: string): EntryPoint | undefined;
+    hasEntryPoint(name: string): boolean;
+    isEmpty(): boolean;
+    len(): number;
+    names(): string[];
+    toJson(): any;
+}
+
 export class EraId {
     free(): void;
     [Symbol.dispose](): void;
@@ -350,20 +561,45 @@ export class EraId {
     value(): bigint;
 }
 
+/**
+ * Wasm/native wrapper around [`casper_types::EraInfo`].
+ */
+export class EraInfo {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    seigniorageAllocationCount(): number;
+    toJson(): any;
+}
+
+/**
+ * Wrapper around Casper Client `GetAccountResult`.
+ */
 export class GetAccountResult {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Gets the typed account wrapper.
+     */
+    accountTyped(): Account;
     toJson(): any;
     readonly account: any;
     readonly api_version: any;
     readonly merkle_proof: string;
 }
 
+/**
+ * Wrapper around Casper Client `GetAddressableEntityResult`.
+ */
 export class GetAddressableEntityResult {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Typed `entity_result` (`AddressableEntity` or legacy `Account`).
+     */
+    entityResultTyped(): EntityOrAccount;
     toJson(): any;
     readonly api_version: any;
     readonly entity_result: any;
@@ -497,6 +733,10 @@ export class GetDictionaryItemResult {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Gets the typed stored value wrapper.
+     */
+    storedValueTyped(): StoredValue;
     /**
      * Converts the GetDictionaryItemResult to a JsValue.
      */
@@ -640,6 +880,39 @@ export class GetPeersResult {
 }
 
 /**
+ * Wrapper struct for the `GetRewardResult` from casper_client.
+ */
+export class GetRewardResult {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Converts the GetRewardResult to a JsValue.
+     */
+    toJson(): any;
+    /**
+     * Gets the API version as a JsValue.
+     */
+    readonly api_version: any;
+    /**
+     * Gets the delegation rate.
+     */
+    readonly delegation_rate: number;
+    /**
+     * Gets the era id as a JsValue.
+     */
+    readonly era_id: any;
+    /**
+     * Gets the reward amount as a JsValue.
+     */
+    readonly reward_amount: any;
+    /**
+     * Gets the switch block hash as a JsValue.
+     */
+    readonly switch_block_hash: any;
+}
+
+/**
  * Wrapper struct for the `GetStateRootHashResult` from casper_client.
  */
 export class GetStateRootHashResult {
@@ -724,7 +997,7 @@ export class GlobalStateIdentifier {
 export class HashAddr {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(bytes: Uint8Array);
+    constructor(bytes: Uint8Array | number[]);
     toBytes(): Uint8Array;
     toHexString(): string;
 }
@@ -769,13 +1042,13 @@ export class Key {
     static fromChecksumRegistry(): Key;
     static fromDeployInfo(key: DeployHash): Key;
     static fromDictionaryAddr(key: DictionaryAddr): Key;
-    static fromDictionaryKey(seed_uref: URef, dictionary_item_key: Uint8Array): Key;
+    static fromDictionaryKey(seed_uref: URef, dictionary_item_key: Uint8Array | number[]): Key;
     static fromEraInfo(key: EraId): Key;
     static fromEraSummary(): Key;
     static fromFormattedString(formatted_str: string): Key;
     static fromHash(key: HashAddr): Key;
     static fromSystemEntityRegistry(): Key;
-    static fromTransfer(key: Uint8Array): TransferAddr;
+    static fromTransfer(key: Uint8Array | number[]): Key;
     static fromURef(key: URef): Key;
     static fromUnbond(key: AccountHash): Key;
     static fromWithdraw(key: AccountHash): Key;
@@ -815,11 +1088,51 @@ export class ListRpcsResult {
     readonly schema: any;
 }
 
+/**
+ * Wasm/native wrapper around [`casper_types::NamedKeyValue`].
+ */
+export class NamedKeyValue {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    keyClValue(): CLValue;
+    key(): Key | undefined;
+    nameClValue(): CLValue;
+    name(): string | undefined;
+    toJson(): any;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::NamedKeys`].
+ */
+export class NamedKeys {
+    free(): void;
+    [Symbol.dispose](): void;
+    get(name: string): Key | undefined;
+    isEmpty(): boolean;
+    len(): number;
+    names(): string[];
+    constructor();
+    toJson(): any;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::Package`] (`StoredValue::SmartContract`).
+ */
+export class Package {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    currentEntityHash(): EntityAddr | undefined;
+    isLocked(): boolean;
+    toJson(): any;
+}
+
 export class PackageHash {
     free(): void;
     [Symbol.dispose](): void;
     static fromFormattedStr(formatted_str: string): PackageHash;
-    static fromUint8Array(bytes: Uint8Array): PackageHash;
+    static fromUint8Array(bytes: Uint8Array | number[]): PackageHash;
     constructor(package_hash_hex_str: string);
     toFormattedString(): string;
 }
@@ -837,13 +1150,13 @@ export class Path {
 export class PaymentStrParams {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(payment_amount?: string | null, payment_hash?: string | null, payment_name?: string | null, payment_package_hash?: string | null, payment_package_name?: string | null, payment_path?: string | null, payment_args_simple?: Array<any> | null, payment_args_json?: string | null, payment_version?: string | null, payment_entry_point?: string | null);
+    constructor(payment_amount?: string | null, payment_hash?: string | null, payment_name?: string | null, payment_package_hash?: string | null, payment_package_name?: string | null, payment_path?: string | null, payment_args_simple?: string[] | null, payment_args_json?: string | null, payment_version?: string | null, payment_entry_point?: string | null);
     get payment_amount(): string | undefined;
     set payment_amount(value: string);
     get payment_args_json(): string | undefined;
     set payment_args_json(value: string);
-    get payment_args_simple(): Array<any> | undefined;
-    set payment_args_simple(value: Array<any>);
+    get payment_args_simple(): ArgsSimple | undefined;
+    set payment_args_simple(value: string[]);
     get payment_entry_point(): string | undefined;
     set payment_entry_point(value: string);
     get payment_hash(): string | undefined;
@@ -877,7 +1190,7 @@ export enum PricingMode {
 export class PublicKey {
     free(): void;
     [Symbol.dispose](): void;
-    static fromUint8Array(bytes: Uint8Array): PublicKey;
+    static fromUint8Array(bytes: Uint8Array | number[]): PublicKey;
     constructor(public_key_hex_str: string);
     toAccountHash(): AccountHash;
     toJson(): any;
@@ -970,6 +1283,10 @@ export class QueryGlobalStateResult {
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * Gets the typed stored value wrapper.
+     */
+    storedValueTyped(): StoredValue;
+    /**
      * Converts the QueryGlobalStateResult to a JsValue.
      */
     toJson(): any;
@@ -989,6 +1306,35 @@ export class QueryGlobalStateResult {
      * Gets the stored value as a JsValue.
      */
     readonly stored_value: any;
+}
+
+/**
+ * Wasm/native wrapper around [`casper_types::RuntimeArgs`].
+ *
+ * Pass to `set_session_args` on transaction (or legacy deploy) session params (#43).
+ * `set_session_args_simple` / `set_session_args_json` remain for string bags.
+ */
+export class RuntimeArgs {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Insert from a JS object `{name,type,value}` or a simple arg string.
+     */
+    insertJsValue(js_value_arg: any): void;
+    /**
+     * Insert a CLI-style simple arg (`name:Type='value'`).
+     */
+    insertSimple(arg: string): void;
+    /**
+     * Insert a named [`CLValue`]. Rejects duplicate names (types 8.0.0).
+     */
+    insert(name: string, value: CLValue): void;
+    constructor();
+    toJson(): any;
+    /**
+     * JSON array suitable for `set_session_args_json` / payment args JSON.
+     */
+    toSessionArgsJson(): string;
 }
 
 export class SDK {
@@ -1347,6 +1693,14 @@ export class SDK {
      */
     get_peers(verbosity?: Verbosity | null, rpc_address?: string | null): Promise<GetPeersResult>;
     /**
+     * Retrieves validator/delegator reward via JSON-RPC `info_get_reward`.
+     */
+    get_reward(options?: getRewardOptions | null): Promise<GetRewardResult>;
+    /**
+     * Parses reward options from a JsValue.
+     */
+    get_reward_options(options: any): getRewardOptions;
+    /**
      * Get options for speculative execution from a JavaScript value.
      */
     get_speculative_exec_deploy_options(options: any): getSpeculativeExecDeployOptions;
@@ -1429,6 +1783,10 @@ export class SDK {
      */
     info_get_deploy(options?: getDeployOptions | null): Promise<GetDeployResult>;
     info_get_peers(verbosity?: Verbosity | null, rpc_address?: string | null): Promise<GetPeersResult>;
+    /**
+     * JavaScript alias for `get_reward`.
+     */
+    info_get_reward(options?: getRewardOptions | null): Promise<GetRewardResult>;
     info_get_status(verbosity?: Verbosity | null, rpc_address?: string | null): Promise<GetNodeStatusResult>;
     /**
      * Retrieves transaction information using the provided options, alias for `get_transaction`.
@@ -1824,16 +2182,34 @@ export class SDK {
     transfer_transaction(maybe_source: URef | null | undefined, target_account: string, amount: string, transaction_params: TransactionStrParams, maybe_id?: string | null, verbosity?: Verbosity | null, rpc_address?: string | null): Promise<PutTransactionResult>;
 }
 
+/**
+ * Legacy deploy session params. Prefer [`crate::types::transaction_params::transaction_str_params::TransactionStrParams`].
+ *
+ * Session args setters (same idea as transaction params):
+ * - [`Self::set_session_args_simple`] — CLI-style string bag
+ * - [`Self::set_session_args_json`] — JSON string
+ * - [`Self::set_session_args`] — typed [`RuntimeArgs`]
+ */
 export class SessionStrParams {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(session_hash?: string | null, session_name?: string | null, session_package_hash?: string | null, session_package_name?: string | null, session_path?: string | null, session_bytes?: Bytes | null, session_args_simple?: Array<any> | null, session_args_json?: string | null, session_version?: string | null, session_entry_point?: string | null, is_session_transfer?: boolean | null);
+    constructor(session_hash?: string | null, session_name?: string | null, session_package_hash?: string | null, session_package_name?: string | null, session_path?: string | null, session_bytes?: Bytes | null, session_args_simple?: string[] | null, session_args_json?: string | null, session_version?: string | null, session_entry_point?: string | null, is_session_transfer?: boolean | null);
+    /**
+     * Typed session args. Parameter type is [`RuntimeArgs`]; string setters stay separate.
+     */
+    set_session_args(args: RuntimeArgs): void;
     get is_session_transfer(): boolean | undefined;
     set is_session_transfer(value: boolean);
     get session_args_json(): string | undefined;
+    /**
+     * JSON session args string (human-typed or ByteArray bridge encoding).
+     */
     set session_args_json(value: string);
     get session_args_simple(): ArgsSimple | undefined;
-    set session_args_simple(value: Array<any>);
+    /**
+     * CLI-style simple args (`name:Type='value'`).
+     */
+    set session_args_simple(value: string[]);
     get session_bytes(): Bytes | undefined;
     set session_bytes(value: Bytes);
     get session_entry_point(): string | undefined;
@@ -1905,16 +2281,65 @@ export class SpeculativeExecTxnResult {
     readonly execution_result: any;
 }
 
+/**
+ * Wasm/native wrapper around [`casper_types::StoredValue`].
+ *
+ * Typed `as_*` covers the common query variants. Auction/message variants
+ * (`Bid`, `BidKind`, `Withdraw`, `Unbonding`, `MessageTopic`, `Message`,
+ * `Prepayment`) expose `variant` and `toJson` only.
+ */
+export class StoredValue {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    asAccount(): Account | undefined;
+    asAddressableEntity(): AddressableEntity | undefined;
+    asByteCode(): ByteCode | undefined;
+    asClValue(): CLValue | undefined;
+    asContractPackage(): ContractPackage | undefined;
+    asContractWasm(): ContractWasm | undefined;
+    asContract(): Contract | undefined;
+    asDeployInfo(): DeployInfo | undefined;
+    asEntryPoint(): EntryPointValue | undefined;
+    asEraInfo(): EraInfo | undefined;
+    asNamedKey(): NamedKeyValue | undefined;
+    asRawBytes(): Uint8Array | undefined;
+    asSmartContract(): Package | undefined;
+    asTransfer(): Transfer | undefined;
+    toJson(): any;
+    variant(): string;
+}
+
 export class Transaction {
     free(): void;
     [Symbol.dispose](): void;
     addArg(js_value_arg: any, secret_key?: string | null): Transaction;
     addSignature(public_key: string, signature: string): Transaction;
     approvalsHash(): any;
-    constructor(transaction: any);
+    /**
+     * Alias or package name for a by-name stored target (Deploy session when wrapped).
+     */
+    byName(): string | undefined;
+    /**
+     * True when the stored target (or Deploy session) is selected by name/alias.
+     */
+    isByName(): boolean;
+    /**
+     * True when the V1 target is a stored package, or the Deploy session is.
+     */
+    isStoredContractPackage(): boolean;
+    /**
+     * True when the V1 target is a stored entity (`ByHash` / `ByName`), or the Deploy session is.
+     */
+    isStoredContract(): boolean;
     static newSession(builder_params: TransactionBuilderParams, transaction_params: TransactionStrParams): Transaction;
     static newTransfer(maybe_source: URef | null | undefined, target_account: string, amount: string, transaction_params: TransactionStrParams, maybe_id?: string | null): Transaction;
+    constructor(transaction: any);
     session_args(): any;
+    /**
+     * Bytesrepr session args, or an error when args are named.
+     */
+    session_args_bytes(): Bytes;
     sign(secret_key: string): Transaction;
     toJson(): any;
     verify(): boolean;
@@ -1925,6 +2350,11 @@ export class Transaction {
     withPackageHash(package_hash: PackageHash, secret_key?: string | null): Transaction;
     withPublicKey(public_key: PublicKey, secret_key?: string | null): Transaction;
     withSecretKey(secret_key?: string | null): Transaction;
+    /**
+     * Rebuild with `PaymentLimited` pricing (`standard_payment: true`), same role as Deploy's
+     * standard payment mutator.
+     */
+    withStandardPayment(amount: string, secret_key?: string | null): Transaction;
     withTTL(ttl: string, secret_key?: string | null): Transaction;
     withTimestamp(timestamp: string, secret_key?: string | null): Transaction;
     withTransactionBytes(transaction_bytes: Bytes, is_install_upgrade?: boolean | null, secret_key?: string | null): Transaction;
@@ -1939,6 +2369,8 @@ export class Transaction {
     readonly gas_price_tolerance: number;
     readonly hash: TransactionHash;
     readonly initiator_addr: string;
+    readonly is_bytesrepr: boolean;
+    readonly is_named: boolean;
     readonly is_native: boolean;
     readonly is_standard_payment: boolean;
     readonly payment_amount: bigint | undefined;
@@ -1957,17 +2389,25 @@ export class TransactionBuilderParams {
     [Symbol.dispose](): void;
     static newAddBid(public_key: PublicKey, delegation_rate: number, amount: string, minimum_delegation_amount?: bigint | null, maximum_delegation_amount?: bigint | null, reserved_slots?: number | null): TransactionBuilderParams;
     static newDelegate(delegator: PublicKey, validator: PublicKey, amount: string): TransactionBuilderParams;
-    static newInvocableEntity(entity_hash: AddressableEntityHash, entry_point: string): TransactionBuilderParams;
     static newInvocableEntityAlias(entity_alias: string, entry_point: string): TransactionBuilderParams;
-    static newPackage(package_hash: PackageHash, entry_point: string, maybe_entity_version?: string | null): TransactionBuilderParams;
-    static newPackageAlias(package_alias: string, entry_point: string, maybe_entity_version?: string | null): TransactionBuilderParams;
+    static newInvocableEntity(entity_hash: AddressableEntityHash, entry_point: string): TransactionBuilderParams;
     static newPackageAliasWithMajor(package_alias: string, entry_point: string, maybe_entity_version?: string | null, major_protocol_version?: number | null): TransactionBuilderParams;
+    static newPackageAlias(package_alias: string, entry_point: string, maybe_entity_version?: string | null): TransactionBuilderParams;
     static newPackageWithMajor(package_hash: PackageHash, entry_point: string, maybe_entity_version?: string | null, major_protocol_version?: number | null): TransactionBuilderParams;
+    static newPackage(package_hash: PackageHash, entry_point: string, maybe_entity_version?: string | null): TransactionBuilderParams;
     static newRedelegate(delegator: PublicKey, validator: PublicKey, new_validator: PublicKey, amount: string): TransactionBuilderParams;
     static newSession(transaction_bytes?: Bytes | null, is_install_upgrade?: boolean | null): TransactionBuilderParams;
     static newTransfer(maybe_source: URef | null | undefined, target: TransferTarget, amount: string, maybe_id?: bigint | null): TransactionBuilderParams;
     static newUndelegate(delegator: PublicKey, validator: PublicKey, amount: string): TransactionBuilderParams;
     static newWithdrawBid(public_key: PublicKey, amount: string): TransactionBuilderParams;
+    /**
+     * Force VmCasperV1 (legacy).
+     */
+    setRuntimeV1(): void;
+    /**
+     * Set VmCasperV2. `seed` must be absent or exactly 32 bytes (invalid length is ignored).
+     */
+    setRuntimeV2(transferred_value: bigint, seed?: Uint8Array | number[] | null): void;
     get amount(): string | undefined;
     set amount(value: string);
     get delegation_rate(): number | undefined;
@@ -1980,6 +2420,14 @@ export class TransactionBuilderParams {
     set entity_hash(value: AddressableEntityHash);
     get entry_point(): string | undefined;
     set entry_point(value: string);
+    /**
+     * True when runtime resolves to VmCasperV1.
+     */
+    readonly isRuntimeV1: boolean;
+    /**
+     * True when runtime resolves to VmCasperV2.
+     */
+    readonly isRuntimeV2: boolean;
     get is_install_upgrade(): boolean | undefined;
     set is_install_upgrade(value: boolean);
     kind: TransactionKind;
@@ -1999,6 +2447,14 @@ export class TransactionBuilderParams {
     set package_hash(value: PackageHash);
     get public_key(): PublicKey | undefined;
     set public_key(value: PublicKey);
+    /**
+     * V2 installer seed bytes, if set.
+     */
+    readonly runtimeSeed: Uint8Array | undefined;
+    /**
+     * V2 `transferred_value`, or 0 for V1.
+     */
+    readonly runtimeTransferredValue: bigint;
     get target(): TransferTarget | undefined;
     set target(value: TransferTarget);
     get transaction_bytes(): Bytes | undefined;
@@ -2011,7 +2467,7 @@ export class TransactionHash {
     free(): void;
     [Symbol.dispose](): void;
     digest(): Digest;
-    static fromRaw(bytes: Uint8Array): TransactionHash;
+    static fromRaw(bytes: Uint8Array | number[]): TransactionHash;
     constructor(transaction_hash_hex_str: string);
     toJson(): any;
     toString(): string;
@@ -2038,6 +2494,10 @@ export class TransactionStrParams {
     static new_with_defaults(chain_name: string, initiator_addr?: string | null, secret_key?: string | null, ttl?: string | null): TransactionStrParams;
     setDefaultTTL(): void;
     setDefaultTimestamp(): void;
+    /**
+     * Typed session args. Parameter type is [`RuntimeArgs`]; string setters stay separate.
+     */
+    set_session_args(args: RuntimeArgs): void;
     get additional_computation_factor(): string | undefined;
     set additional_computation_factor(value: string);
     get chain_name(): string | undefined;
@@ -2073,10 +2533,28 @@ export class TransactionStrParams {
     set ttl(value: string | null | undefined);
 }
 
+/**
+ * Wasm/native wrapper around [`casper_types::TransferV1`] (`StoredValue::Transfer`).
+ */
+export class Transfer {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    amount(): string;
+    deployHash(): string;
+    fromAccount(): AccountHash;
+    gas(): string;
+    id(): bigint | undefined;
+    source(): URef;
+    target(): URef;
+    toJson(): any;
+    to(): AccountHash | undefined;
+}
+
 export class TransferAddr {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(bytes: Uint8Array);
+    constructor(bytes: Uint8Array | number[]);
 }
 
 export class TransferTarget {
@@ -2095,7 +2573,7 @@ export class URef {
     free(): void;
     [Symbol.dispose](): void;
     static fromFormattedStr(formatted_str: string): URef;
-    static fromUint8Array(bytes: Uint8Array, access_rights: number): URef;
+    static fromUint8Array(bytes: Uint8Array | number[], access_rights: number): URef;
     constructor(uref_hex_str: string, access_rights: number);
     toFormattedString(): string;
     toJson(): any;
@@ -2104,7 +2582,7 @@ export class URef {
 export class URefAddr {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(bytes: Uint8Array);
+    constructor(bytes: Uint8Array | number[]);
 }
 
 export enum Verbosity {
@@ -2128,6 +2606,11 @@ export enum Verbosity {
  * Example: "ALSFwHTO98yszQMClJ0gQ6txM6vbFM+ofoOSlFwL2Apf"
  */
 export function accountHashToBase64Key(formatted_account_hash: string): string;
+
+/**
+ * Maps `entity-contract-…` (or bare hex) to `hash-…` for AE-off global-state / contract-info queries.
+ */
+export function contractHashKeyForGlobalState(formatted: string): string;
 
 /**
  * Encodes the given metadata using the lower-level Blake2b hashing algorithm.
@@ -2343,6 +2826,33 @@ export class getEraSummaryOptions {
     set maybe_block_identifier(value: BlockIdentifier | null | undefined);
     get rpc_address(): string | undefined;
     set rpc_address(value: string | null | undefined);
+    get verbosity(): Verbosity | undefined;
+    set verbosity(value: Verbosity | null | undefined);
+}
+
+/**
+ * Options for the `get_reward` method.
+ */
+export class getRewardOptions {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    get delegator_public_key_as_string(): string | undefined;
+    set delegator_public_key_as_string(value: string | null | undefined);
+    get delegator_public_key(): PublicKey | undefined;
+    set delegator_public_key(value: PublicKey | null | undefined);
+    get maybe_block_identifier(): BlockIdentifier | undefined;
+    set maybe_block_identifier(value: BlockIdentifier | null | undefined);
+    get maybe_era_id_as_string(): string | undefined;
+    set maybe_era_id_as_string(value: string | null | undefined);
+    get maybe_era_id(): bigint | undefined;
+    set maybe_era_id(value: bigint | null | undefined);
+    get rpc_address(): string | undefined;
+    set rpc_address(value: string | null | undefined);
+    get validator_public_key_as_string(): string | undefined;
+    set validator_public_key_as_string(value: string | null | undefined);
+    get validator_public_key(): PublicKey | undefined;
+    set validator_public_key(value: PublicKey | null | undefined);
     get verbosity(): Verbosity | undefined;
     set verbosity(value: Verbosity | null | undefined);
 }
