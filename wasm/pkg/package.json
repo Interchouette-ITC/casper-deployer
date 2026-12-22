@@ -1,6 +1,9 @@
 {
   "name": "deployer",
   "type": "module",
+  "collaborators": [
+    "Interchouette <contact@interchouette.net>"
+  ],
   "version": "1.0.0",
   "files": [
     "deployer_bg.wasm",

@@ -1,6 +1,6 @@
 # Casper Deployer
 
-Angular + NestJS + Nx app for querying and submitting work to the **Casper 2.x** network, powered by [casper-rust-wasm-sdk](https://github.com/casper-ecosystem/casper-rust-wasm-sdk) **2.2.2**.
+Angular + NestJS + Nx app for querying and submitting work to the **Casper 2.x** network, powered by [casper-rust-wasm-sdk](https://github.com/casper-ecosystem/casper-rust-wasm-sdk) **2.2.4**.
 
 Live: [https://casper-deployer.interchouette.net/](https://casper-deployer.interchouette.net/)
 
@@ -12,7 +12,7 @@ Live: [https://casper-deployer.interchouette.net/](https://casper-deployer.inter
 - Build, sign, and send **transactions** (Casper 2.x) via the NestJS RPC proxy
 - Load a previously signed transaction JSON and send it without re-signing
 
-Browser calls never talk to public nodes directly for RPC — the Nest API (`/api/deployer/*`) runs the Node WASM SDK server-side to avoid CORS.
+Browser calls never talk to public nodes directly for RPC: the Nest API (`/api/deployer/*`) runs the Node WASM SDK server-side to avoid CORS.
 
 ## Stack
 
@@ -20,18 +20,18 @@ Browser calls never talk to public nodes directly for RPC — the Nest API (`/ap
 | ----------- | ----------------------------------------------------------------------------------------------------------------- |
 | Frontend    | Angular 22, Nx, Tailwind                                                                                          |
 | API         | NestJS 11 (JSON-RPC facade + SSE proxy)                                                                           |
-| Casper      | `casper-rust-wasm-sdk` 2.2.2 slim packs (browser `transaction,helpers,watcher`; Nest `transaction,deploy,helpers`) |
+| Casper      | `casper-rust-wasm-sdk` 2.2.4 slim packs (browser `transaction,helpers,watcher,js`; Nest `transaction,deploy,helpers,js`) |
 | Helper WASM | `wasm/` crate (`deployer`) for small encoding helpers                                                             |
 | Tests       | Jest, Cypress                                                                                                     |
 | Hosting     | Docker / [casper-deployer.interchouette.net](https://casper-deployer.interchouette.net/) (`PORT`, default `4242`) |
 
 ## Repository layout
 
-- `casper-rust-wasm-sdk/` — vendored slim browser (`pkg`) and Node (`pkg-nodejs`) SDK builds (see `MANIFEST.md`)
-- `docker/` — Dockerfile + compose (build from **repo root**)
-- `docs/` — this README + security policy
-- `wasm/` — small custom Rust/WASM helpers
-- `www/` — Nx monorepo (frontend + api)
+- `casper-rust-wasm-sdk/`: vendored slim browser (`pkg`) and Node (`pkg-nodejs`) SDK builds (see `MANIFEST.md`)
+- `docker/`: Dockerfile + compose (build from **repo root**)
+- `docs/`: this README + security policy
+- `wasm/`: small custom Rust/WASM helpers
+- `www/`: Nx monorepo (frontend + api)
 
 ## Networks
 
@@ -50,7 +50,7 @@ Legacy launcher ports **7777/9999** and integration presets are removed. Local t
 
 - Node.js ≥ 20 (22 recommended)
 - npm ≥ 10
-- Optional: Rust + `wasm-pack` to rebuild `wasm/` or refresh SDK packs from [casper-rust-wasm-sdk](https://github.com/casper-ecosystem/casper-rust-wasm-sdk). `make -C wasm pack` / `ensure-binaryen` pins Binaryen **version_130** (not apt / not wasm-pack's 117).
+- Optional: Rust + `wasm-pack` to rebuild `wasm/` or refresh SDK packs from [casper-rust-wasm-sdk](https://github.com/casper-ecosystem/casper-rust-wasm-sdk). `make -C wasm pack` / `ensure-binaryen` pins Binaryen **version_133** (not apt / not wasm-pack's 117).
 
 ## Local development
 
@@ -80,7 +80,7 @@ dependencies; after dependency changes, update the lockfile and run `npm audit`,
 
 ### Config knobs
 
-[`../www/libs/util/config/src/config.ts`](../www/libs/util/config/src/config.ts) — gas/TTL defaults, node URLs, path separator for named-key browsing.
+[`../www/libs/util/config/src/config.ts`](../www/libs/util/config/src/config.ts): gas/TTL defaults, node URLs, path separator for named-key browsing.
 
 ## Docker
 
@@ -109,7 +109,7 @@ docker pull interchouette/casper-deployer:latest
 CI (`.github/workflows/docker-build-push-dev.yml`) on `workflow_dispatch` and on pushes to `dev` that touch image inputs:
 
 1. Builds and pushes Hub `:dev` **and** `:latest` (needs `DOCKER_USERNAME` / `DOCKER_PASSWORD` for `interchouette`)
-2. Optionally triggers a Render redeploy via secret `RENDER_DEPLOY_HOOK` (Deploy Hook URL from the Render service → Settings → Deploy Hook). Without that secret, Hub updates but Render keeps the old container until a manual deploy.
+2. Triggers a Render redeploy via secret `RENDER_DEPLOY_HOOK` (Deploy Hook URL from the Render service → Settings → Deploy Hook). Without that secret, Hub updates but Render keeps the old container until a manual deploy.
 
 Render image deploys: no app env vars required (Render injects `PORT`). Point the service at `interchouette/casper-deployer:latest`.
 
@@ -119,18 +119,18 @@ Open http://localhost:4242/
 
 The app vendors **slim** SDK packs under `casper-rust-wasm-sdk/` (not the full default build). Feature sets and sizes are recorded in [`../casper-rust-wasm-sdk/MANIFEST.md`](../casper-rust-wasm-sdk/MANIFEST.md).
 
-**Automation (this repo):** Actions → `refresh-slim-sdk-packs` (`workflow_dispatch`). It clones the public SDK, builds the two slim packs, and opens a PR into `dev` (needs `GH_PAT_DEPLOY`). Optional inputs: `sdk_ref` (default `dev`), `sdk_repo` (default `casper-ecosystem/casper-rust-wasm-sdk`).
+**Automation (this repo):** Actions → `refresh-slim-sdk-packs` (`workflow_dispatch`). It clones the public SDK, builds the two slim packs, and opens a PR into `dev` (needs `GH_PAT_DEPLOY`). Inputs: `sdk_ref` (default `v2.2.4`), `sdk_repo` (default `casper-ecosystem/casper-rust-wasm-sdk`).
 
-Manual refresh from a local SDK checkout (Binaryen 130 on `PATH` first — e.g. `make -C /path/to/casper-deployer/wasm ensure-binaryen` then `export PATH="$(cat /path/to/casper-deployer/wasm/.tools/wasm-opt-bin):$PATH"`):
+Manual refresh from a local SDK checkout (Binaryen 133 on `PATH` first, e.g. `make -C /path/to/casper-deployer/wasm ensure-binaryen` then `export PATH="$(cat /path/to/casper-deployer/wasm/.tools/wasm-opt-bin):$PATH"`):
 
 ```shell
 # browser
 cd /path/to/casper-rust-wasm-sdk
 wasm-pack build --target web --release --out-dir pkg . \
-  --no-default-features --features transaction,helpers,watcher
+  --no-default-features --features transaction,helpers,watcher,js
 # Nest API
 wasm-pack build --target nodejs --release --out-dir pkg-nodejs . \
-  --no-default-features --features transaction,deploy,helpers
+  --no-default-features --features transaction,deploy,helpers,js
 jq '.name = "casper-rust-wasm-sdk-nodejs"' pkg-nodejs/package.json > pkg-nodejs/package.json.tmp \
   && mv pkg-nodejs/package.json.tmp pkg-nodejs/package.json
 
@@ -141,19 +141,17 @@ cp -a pkg /path/to/casper-deployer/casper-rust-wasm-sdk/pkg
 cp -a pkg-nodejs /path/to/casper-deployer/casper-rust-wasm-sdk/pkg-nodejs
 ```
 
-Helper WASM crate: `make -C wasm pack` (same Binaryen 130 pin).
+Helper WASM crate: `make -C wasm pack` (same Binaryen 133 pin). The crate uses `casper-types` 8.0.0 from the casper-node `v2.2.4` tag.
 
 Then `cd www && npm install`.
 
-## Migration status (1.6 → 2.2.2)
+## Current Casper 2.2 support
 
-- [x] Vendor `casper-rust-wasm-sdk` **2.2.2**
-- [x] Housecleaning (dead escrow stubs, coverage artifacts, Docker context, README)
-- [x] Deploy → Transaction make / sign / send / watch (Phase 1)
-- [x] Entity / AddressableEntity named-key + dictionary queries (Phase 2)
-- [x] Network / peers / SSE hardening (Phase 3 — NCTL `11101`/`18101`, no launcher `7777`)
-- [x] Re-enable CI + expand tests (Phase 4)
-- [x] Polish (Phase 5): Transaction UI copy, load/send signed JSON, drop speculative exec entirely
+- Vendored `casper-rust-wasm-sdk` **2.2.4** slim packs
+- Transaction make / sign / send / watch
+- Entity / AddressableEntity named-key and dictionary queries
+- Network / peers / SSE (NCTL `11101`/`18101`)
+- Load and send a previously signed transaction JSON
 
 Rollback to Casper 1.x: `git checkout v1.6`
 

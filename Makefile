@@ -11,7 +11,7 @@ GHCR_WORKER_IMAGE ?= ghcr.io/interchouette/casper-deployer
 GHCR_ORG_IMAGE ?= ghcr.io/interchouette-itc/casper-deployer
 
 TAG ?= latest
-APP_VERSION ?= 2.2.2
+APP_VERSION ?= 2.2.4
 CI ?= 0
 
 .PHONY: help docker-build docker-build-dev docker-push-dev \

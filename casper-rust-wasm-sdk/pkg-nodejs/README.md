@@ -1,39 +1,42 @@
-# Casper Rust/Wasm SDK 2.2.2
+# Casper Rust/Wasm SDK 2.2.4
 
-The Rust/Wasm SDK allows developers and users to interact with the Casper Blockchain using Rust or TypeScript. It provides a way to embed the [casper-client-rs](https://github.com/casper-ecosystem/casper-client-rs) into another application without the CLI interface. The SDK exposes a list of types and methods from a subset of the Casper client.
+The Rust/Wasm SDK allows developers and users to interact with the Casper Blockchain using Rust, TypeScript, or Python. It provides a way to embed the [casper-client-rs](https://github.com/casper-ecosystem/casper-client-rs) into another application without the CLI interface. The SDK exposes a list of types and methods from a subset of the Casper client.
 
-You can use the Casper Rust/Wasm SDK in two ways:
+You can use the Casper Rust/Wasm SDK in these ways:
 
 - In a <strong>Rust application</strong> by importing the SDK crate.
 - In a <strong>Typescript application</strong> by importing the SDK Wasm file and the Typescript interfaces.
+- In a <strong>Python application</strong> via the PyO3 / maturin package [`python/`](../python/) (`casper-rust-wasm-sdk-py`).
 
 This page covers different examples of using the SDK.
 
-⚠ WARNING: This application is for testing and development purposes. Do NOT use private keys or perform real transactions on the testnet/mainnet unless you fully understand the security risks.
+⚠ WARNING: This application is for testing and development purposes. Do NOT use private keys or perform real transactions on mainnet unless you fully understand the security risks.
 
 ## Try the Wasm webclient
 
-A hosted build of the Angular example — **[Casper WebClient](https://casper-webclient.interchouette.net/)** — lets you exercise the Wasm SDK in the browser against public networks (testnet / mainnet).
+A hosted build of the Angular **frontend** example — **[Casper WebClient](https://casper-webclient.interchouette.net/)** — lets you exercise the Wasm SDK in the browser against public networks (testnet / mainnet).
 
 - Live demo: https://casper-webclient.interchouette.net/
-- Source: [`examples/frontend/angular`](../examples/frontend/angular)
-- Same UI is also packaged as the [Desktop Electron demo](#desktop-electron-demo-app)
+- Source: [`examples/frontend/angular`](../examples/frontend/angular) (see also React under [Usage](#usage))
+- Optional desktop shell for that same UI: [Electron](#electron-desktop-shell) under [Desktop examples](#desktop-examples)
 
 Demo / development only — same warning as above.
 
 ## MCP
 
-The workspace package [`mcp/`](../mcp/) (`casper-rust-wasm-sdk-mcp`) exposes the native Rust SDK as [MCP](https://modelcontextprotocol.io/) tools for Cursor and other agents. The binary ships inside **`interchouette/casper-webclient`** (`:dev` / `:latest` / `:$APP_VERSION`).
+The workspace package [`mcp/`](../mcp/) (`casper-rust-wasm-sdk-mcp`) exposes the native Rust SDK as [MCP](https://modelcontextprotocol.io/) tools for Cursor and other agents.
 
-- **Hosted:** https://casper-webclient.interchouette.net/mcp (`ENABLE_MCP=1`, `/mcp` proxy on the SPA)
-- **Local Docker:** `make mcp-http` → http://127.0.0.1:8080/mcp
+- **Cursor/agents (slim Hub):** `interchouette/casper-rust-wasm-sdk-mcp` — `:dev` (tip) / `:latest` = `:2.2.4` (stable)
+- **Hosted SPA:** https://casper-webclient.interchouette.net/mcp (`casper-webclient` embeds the same binary, `ENABLE_MCP=1`)
+- **Local Docker:** `make mcp-http` → http://127.0.0.1:5790/mcp
 - **Host HTTP:** `make run-mcp-http` → http://127.0.0.1:5790/mcp
-- **stdio:** `interchouette/casper-webclient:dev` with `--entrypoint casper-rust-wasm-sdk-mcp` (see [`mcp/mcp.json.example`](../mcp/mcp.json.example))
+- **stdio:** `interchouette/casper-rust-wasm-sdk-mcp:dev` (see [`mcp/mcp.json.example`](../mcp/mcp.json.example))
+- **GitHub Releases:** Latest = node-aligned semver (`v2.2.4`); tip desktop cut = Pre-release [`dev-preview`](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/releases) (overwritten after green nightly)
 
 ```bash
 make run-mcp      # stdio (host cargo)
 make run-mcp-http # HTTP on 127.0.0.1:5790
-make mcp-http     # webclient → http://127.0.0.1:8080/mcp
+make mcp-http     # slim image → http://127.0.0.1:5790/mcp
 make mcp-test
 make mcp-test-live  # against a live local node
 ```
@@ -52,7 +55,7 @@ Add the SDK as a dependency of your project:
 > Cargo.toml
 
 ```toml
-casper-rust-wasm-sdk = { version = "2.2.2", git = "https://github.com/casper-ecosystem/casper-rust-wasm-sdk.git", branch = "dev" }
+casper-rust-wasm-sdk = { version = "2.2.4", git = "https://github.com/casper-ecosystem/casper-rust-wasm-sdk.git", branch = "2.2.4" }
 ```
 
 ## Usage
@@ -87,6 +90,16 @@ If you want to compile the Wasm package from Rust you may need to install `wasm-
 curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 ```
 
+Release packs run `wasm-opt`. Check that Binaryen on `PATH` is current **before** `wasm-pack` / `make pack`. If `wasm-opt` is missing or too old, wasm-pack falls back to its vendored Binaryen **117**, which rejects modules from current `rustc` (bulk-memory and related ops). Debian/Ubuntu `apt install binaryen` is often **120** and is not enough.
+
+```shell
+wasm-opt --version
+```
+
+You need **version 130 or newer** (current tip example: `wasm-opt version 133 (version_133)`). If the command is missing or the version is below 130, install a current Binaryen from the [upstream releases](https://github.com/WebAssembly/binaryen/releases) (`version_133` or later preferred; minimum `version_130` for your OS and arch), unpack it, and put that tree's `bin` directory on `PATH` ahead of any apt Binaryen. Then run `wasm-opt --version` again.
+
+Release `wasm-opt` flags in `Cargo.toml` enable only the features current `rustc` needs (bulk-memory, nontrapping float-to-int, and related). Do **not** pass Binaryen `-all` / `--all-features` with 133+: that produces modules Node rejects when loading `pkg-nodejs` (`WebAssembly.Module(): unknown import kind 0x7f`).
+
 ```shell
 $ make prepare
 $ make pack
@@ -96,15 +109,17 @@ This will create a `pkg` and `pkg-nodejs` containing the Typescript interfaces. 
 
 ### Cargo features
 
-Default is `full` (today's API) for both the wasm package and the Rust `rlib`. Slim builds drop optional surfaces:
+Default is `full` + `js` (today's JS/wasm API) for both the wasm package and the Rust `rlib`. Slim builds drop optional surfaces. Omit `js` for Rust-only consumers so wasm-bindgen exports are not linked into a foreign pack.
 
-| Profile | Make target | Cargo flags |
-| --- | --- | --- |
-| full (default) | `make web` / `make web-full` | default features |
-| read-only | `make web-read-only` | `--no-default-features` |
-| transaction (no deploy) | `make web-transaction` | `--no-default-features --features transaction,helpers,watcher` |
+| Profile                 | Make target                | Cargo flags                                                          |
+| ----------------------- | -------------------------- | -------------------------------------------------------------------- |
+| full + SSE (wasm packs) | `make web` / `make nodejs` | default features + `--features SSE` (SSEClient + CESParser; `js` on) |
+| read-only               | `make web-read-only`       | `--no-default-features --features js`                                |
+| transaction (no deploy) | `make web-transaction`     | `--no-default-features --features transaction,helpers,watcher,js`    |
 
-Optional features: `transaction`, `deploy`, `contract`, `binary-port`, `watcher`, `helpers`. Core JSON-RPC reads stay available without them. `binary-port` pulls optional `casper-binary-port*` crates.
+Optional features: `js` (wasm-bindgen / js-sys surface; default on), `transaction`, `deploy`, `contract`, `binary-port`, `watcher` (wait/watch), `SSE` (node SSE client + CES; enables `watcher`), `helpers`. Core JSON-RPC reads stay available without them. `binary-port` pulls optional `casper-binary-port*` crates. Domain feature `full` does not include `js`.
+
+Cargo crate `default` includes `full` and `js`. Browser `pkg` and Node `pkg-nodejs` packs from `make web` / `make nodejs` also enable `SSE` so demos and e2e harnesses get the full SDK surface. A dependent crate's own wasm-pack must not enable this SDK's `js` feature if it wants a private export surface (no SDK `SDK` / `Key` / `Transaction` classes in its `.d.ts`).
 
 This folder contains a Wasm binary, a JS wrapper file, Typescript types definitions, and a package.json file that you can load in your project.
 
@@ -247,7 +262,7 @@ export class WasmModule {}
 
 You can look at a basic example of factory usage in the [Angular example app](examples/frontend/angular/libs/util/services/wasm/src/lib/wasm.factory.ts).
 
-Add the SDK Wasm file to the assets of your project with the path parameter being ` wasm_asset_path:'assets/casper_rust_wasm_sdk_bg.wasm'`, Angular will then copy the file from `pkg` in `assets` on build making it available for the fetch Wasm factory.
+Add the SDK Wasm file to the assets of your project with the path parameter being ` wasm_asset_path:'assets/casper_rust_wasm_sdk_bg.wasm'`. Angular copies it into `assets` on build for the fetch Wasm factory. From Angular 21.2 the asset `input` must stay inside the workspace root, so point at the installed package (for example `file:../../../pkg` → `node_modules/casper-rust-wasm-sdk`), not at `../../../pkg` directly.
 
 > project.json
 
@@ -255,7 +270,7 @@ Add the SDK Wasm file to the assets of your project with the path parameter bein
 "assets": [
   ...,
   {
-    "input": "pkg",
+    "input": "node_modules/casper-rust-wasm-sdk",
     "glob": "casper_rust_wasm_sdk_bg.wasm",
     "output": "assets"
   }
@@ -321,6 +336,44 @@ $ npm start
 ```
 
 </details>
+
+</details>
+
+<details>
+  <summary><strong><code>Python Project</code></strong></summary>
+
+## Python Project
+
+The workspace package [`python/`](../python/) (`casper-rust-wasm-sdk-py`) is a PyO3 / maturin extension over the same native Rust `rlib` (not a Python port). Full surface and helpers: [`python/README.md`](../python/README.md).
+
+Requires CPython 3.10+ and a Rust toolchain.
+
+```bash
+cd python
+uv venv .venv
+source .venv/bin/activate
+uv pip install maturin
+maturin develop
+```
+
+From the repo root you can also run `make python-test` (offline unit) or `make python-test-nctl` (live node). The `python-bindings` workflow runs both against Hub NCTL `:dev`.
+
+## Usage
+
+```python
+import casper_rust_wasm_sdk_py as casper
+
+RPC = "https://node.testnet.casper.network/rpc"
+
+status = casper.get_node_status(RPC)
+print(status["chainspec_name"], status["build_version"])
+
+# Optional session wrapper for addresses / verbosity
+sdk = casper.Sdk(RPC, verbosity="low")
+print(sdk.get_rpc_address(), sdk.get_verbosity())
+```
+
+Deploy APIs and binary-port are not wrapped. Transaction V1 and Runtime V1 / V2 are supported on the transaction / contract helpers.
 
 </details>
 
@@ -506,6 +559,63 @@ You can find more examples in [NodeJs examples](../examples/desktop/node/index.t
 
 </details>
 
+<details>
+  <summary><strong><code>Python</code></strong></summary>
+<br>
+
+Python bindings return JSON strings for most RPC results (parse with `json.loads`). Full list: [`python/README.md`](../python/README.md). Examples below use Testnet-style URLs; swap in your node as needed.
+
+```python
+import json
+import casper_rust_wasm_sdk_py as casper
+
+RPC = "https://node.testnet.casper.network/rpc"
+```
+
+#### Get transaction by transaction hash
+
+```python
+raw = casper.get_transaction(
+    "94b3e6253a4448138fb8b637bd0ca0604270d2f5664f7c221d67eae568fcd668",
+    True,
+    RPC,
+)
+result = json.loads(raw)
+print(list(result.keys()))
+```
+
+#### Get auction state information
+
+```python
+auction = json.loads(casper.get_auction_info(None, RPC))
+print(list(auction.keys()))
+```
+
+#### Get peers from the network
+
+```python
+peers = json.loads(casper.get_peers(RPC))
+print(len(peers.get("peers") or []))
+```
+
+#### Get the latest block information
+
+```python
+block = json.loads(casper.get_block(None, RPC))
+print(list(block.keys()))
+```
+
+#### Get node status
+
+```python
+status = casper.get_node_status(RPC)
+print(status["chainspec_name"], status["build_version"])
+```
+
+`get_deploy` / `get_account` / `get_era_info` are not wrapped (prefer `get_transaction`, `get_entity`, `get_era_summary`). More examples: [`python/README.md`](../python/README.md), `make python-test`, `make python-test-nctl`.
+
+</details>
+
 ### More examples
 
 <details>
@@ -581,6 +691,32 @@ const make_transfer_transaction = sdk.make_transfer_transaction(
 );
 const make_transfer_transaction_as_json = make_transfer_transaction.toJson();
 console.log(make_transfer_transaction_as_json);
+```
+
+#### Python
+
+```python
+import json
+import casper_rust_wasm_sdk_py as casper
+
+chain_name = "integration-test"
+payment_amount = "100000000"
+transfer_amount = "2500000000"
+target_account = (
+    "0187adb3e0f60a983ecc2ddb48d32b3deaa09388ad3bc41e14aeb19959ecc60b54"
+)
+pem = casper.secret_key_generate()  # treat as secret
+
+params = json.dumps(
+    {
+        "chain_name": chain_name,
+        "payment_amount": payment_amount,
+        "secret_key": pem,
+    }
+)
+unsigned = casper.make_transfer_transaction(target_account, transfer_amount, params)
+signed = casper.sign_transaction(unsigned, pem)
+print(signed[:120], "...")
 ```
 
 </details>
@@ -666,6 +802,42 @@ console.log(transfer_transaction_result_as_json);
 const transaction_hash =
   transfer_transaction_result.transaction_hash.toString();
 console.log(transaction_hash);
+```
+
+#### Python
+
+```python
+import json
+import casper_rust_wasm_sdk_py as casper
+
+RPC = "http://127.0.0.1:11101/rpc"
+chain_name = "casper-net-1"
+payment_amount = "100000000"
+transfer_amount = "2500000000"
+target_account = (
+    "0187adb3e0f60a983ecc2ddb48d32b3deaa09388ad3bc41e14aeb19959ecc60b54"
+)
+# Load a funded secret key PEM (do not commit real secrets)
+pem = open("secret_key.pem", encoding="utf-8").read()
+
+params = json.dumps(
+    {
+        "chain_name": chain_name,
+        "payment_amount": payment_amount,
+        "secret_key": pem,
+    }
+)
+put = json.loads(
+    casper.transfer_transaction(
+        target_account,
+        transfer_amount,
+        params,
+        None,
+        None,
+        RPC,
+    )
+)
+print(put.get("transaction_hash") or put)
 ```
 
 </details>
@@ -1020,6 +1192,118 @@ const signed_transaction = unsigned_transaction.sign(secret_key);
 </details>
 
 <details>
+    <summary><strong>SSEClient</strong> (full event stream) and <strong>CESParser</strong></summary>
+
+Feature `SSE` (enables `watcher`) adds a JS-SDK-style node SSE client and a CES contract-event decoder. Cargo `default` / `full` includes `watcher` only (`wait_transaction` / `watch_transaction`). Enable `SSE` in Rust dependencies when you need `SSEClient` or `CESParser`. Wasm packs from `make web` / `make nodejs` already include `SSE`, so browser `pkg` and Node `pkg-nodejs` expose the full surface.
+
+How the pieces relate:
+
+- **Watcher** (`feature = "watcher"`): wait or watch until a given transaction or deploy is processed. Included in Cargo `full`.
+- **SSEClient** (`feature = "SSE"`): subscribe to or collect the node event stream (`ApiVersion`, `BlockAdded`, `TransactionProcessed`, …). Prefer this for continuous streams or bounded collects.
+- **CESParser** (`feature = "SSE"`): decode Casper Event Standard payloads from an execution result (`__events` / `__events_schema`). It does not replace the watcher; it consumes execution results you already obtained (for example from `wait_transaction` or `get_transaction`).
+
+CES only applies to contracts that publish CES schema named keys. For CEP-78 that means install-time `events_mode = 2` (CES). Mode `0` is no events; mode `1` is CEP47 (`events` dictionary) and is not readable by `CESParser`.
+
+#### Rust — SSEClient
+
+Developers using Rust can open an SSE client against a node events URL, subscribe by event name, and either run until `stop()` or collect a bounded batch (useful for scripts and MCP).
+
+```rust
+use casper_rust_wasm_sdk::SSE::{EventName, SSEClient};
+
+let client = sdk.SSE_client("http://127.0.0.1:18101/events");
+client
+    .subscribe(EventName::BlockAdded, |raw| {
+        println!("{} {}", raw.event_type, raw.last_event_id);
+    })
+    .unwrap();
+client
+    .subscribe(EventName::TransactionProcessed, |raw| {
+        let payload = raw.parse_as_transaction_processed().unwrap();
+        println!("{}", payload.name);
+    })
+    .unwrap();
+// client.start(None).await.unwrap(); // runs until client.stop()
+```
+
+Bounded collect:
+
+```rust
+let events = client
+    .collect(&[EventName::ApiVersion, EventName::BlockAdded], 5, 15_000, None)
+    .await
+    .unwrap();
+```
+
+`start_from` / collect `Some(0)` requests the stream from the beginning of the node's retained buffer (same framing as the watcher).
+
+#### TypeScript — SSEClient
+
+```ts
+import init, { SDK, EventName } from "casper-rust-wasm-sdk";
+
+await init();
+const sdk = new SDK("http://127.0.0.1:11101/rpc");
+const client = sdk.SSE_client("http://127.0.0.1:18101/events");
+
+client.subscribe("BlockAdded", (raw) => {
+  console.log(raw.eventType, raw.lastEventId, raw.data);
+});
+client.subscribe("TransactionProcessed", (raw) => {
+  const body = JSON.parse(raw.data).TransactionProcessed;
+  console.log(body);
+});
+// await client.start(); // until client.stop()
+```
+
+#### Rust — CESParser
+
+Load contract metadata (including `__events_schema`) via `query_global_state`, then parse transforms from an execution-result JSON string. Pass a `hash-…`, bare hex, or `entity-contract-…` named key: `CESParser::create` remaps via `helpers::contract_hash_key_for_global_state` when addressable entities are disabled and global state expects `hash-…` → `StoredValue::Contract`.
+
+```rust
+use casper_rust_wasm_sdk::SSE::CESParser;
+
+let parser = CESParser::create(&sdk, &["<contract-hash-hex>".into()], None, None)
+    .await
+    .unwrap();
+let results = parser
+    .parse_execution_result_json(&execution_result_json)
+    .unwrap();
+for r in results {
+    println!("{} {:?}", r.event.name, r.error);
+}
+```
+
+Typical flow with the watcher: `wait_transaction` → take `execution_result` from the processed payload or from `get_transaction` → `parse_execution_result_json`. Prefer a mint (or other state-changing entry point) execution over a bare install when you need a CES event such as `Mint`.
+
+#### TypeScript — CESParser
+
+```ts
+import init, { SDK } from "casper-rust-wasm-sdk";
+
+await init();
+const sdk = new SDK("http://127.0.0.1:11101/rpc");
+
+const parser = await sdk.CES_parser(
+  ["hash-<contract-hash-hex>"],
+  null,
+  "http://127.0.0.1:11101/rpc",
+);
+console.log(parser.contractCount());
+
+const events = parser.parseExecutionResultJson(JSON.stringify(executionResult));
+for (const row of events) {
+  if (!row.error && row.event?.name) {
+    console.log(row.event.name, row.event);
+  }
+}
+```
+
+See also [`examples/desktop/node/sse-ces.ts`](../examples/desktop/node/sse-ces.ts).
+
+</details>
+
+<details>
     <summary><strong>Wait</strong> Transaction</summary>
 
 #### Rust
@@ -1064,6 +1348,23 @@ console.log(eventParseResult.body.transaction_processed);
 const cost =
   eventParseResult.body?.transaction_processed?.execution_result.Success?.cost;
 console.log(`transaction cost ${cost}`);
+```
+
+#### Python
+
+```python
+import json
+import casper_rust_wasm_sdk_py as casper
+
+events_url = "http://127.0.0.1:18101/events"
+transaction_hash = (
+    "c94ff7a9f86592681e69c1d8c2d7d2fed89fd1a922faa0ae74481f8458af2ee4"
+)
+timeout_ms = None  # or 30_000 for 30s; default is 60s when omitted
+
+waited = casper.wait_transaction(events_url, transaction_hash, timeout_ms)
+body = json.loads(waited)
+print(body.get("body"))
 ```
 
 </details>
@@ -1165,6 +1466,8 @@ console.log(results);
 <details>
     <summary><strong><code>CEP-78</code></strong></summary>
 
+CEP-78 `events_mode` (u8): `0` NoEvents, `1` CEP47 (`events` dictionary), `2` CES (`__events` / `__events_schema`). Use `2` when you intend to decode events with `CESParser` (feature `SSE`).
+
 #### Install
 
 - <strong>Rust</strong>
@@ -1196,7 +1499,7 @@ pub const ARGS_JSON: &str = r#"[
 {"name": "nft_metadata_kind", "type": "U8", "value": 2},
 {"name": "identifier_mode", "type": "U8", "value": 0},
 {"name": "metadata_mutability", "type": "U8", "value": 0},
-{"name": "events_mode", "type": "U8", "value": 1}
+{"name": "events_mode", "type": "U8", "value": 2}
 ]"#;
 pub const PAYMENT_AMOUNT_CONTRACT_CEP78: &str = "500000000000";
 pub const CEP78_CONTRACT: &str = "cep78.wasm";
@@ -1293,7 +1596,7 @@ transaction_params.session_args_json = JSON.stringify([
   {"name": "nft_metadata_kind", "type": "U8", "value": 2},
   {"name": "identifier_mode", "type": "U8", "value": 0},
   {"name": "metadata_mutability", "type": "U8", "value": 0},
-  {"name": "events_mode", "type": "U8", "value": 1}
+  {"name": "events_mode", "type": "U8", "value": 2}
 ]);
 transaction_params.payment_amount = '500000000000';
 
@@ -2139,7 +2442,7 @@ pub const ARGS_JSON: &str = r#"[
 {"name": "nft_metadata_kind", "type": "U8", "value": 2},
 {"name": "identifier_mode", "type": "U8", "value": 0},
 {"name": "metadata_mutability", "type": "U8", "value": 0},
-{"name": "events_mode", "type": "U8", "value": 1}
+{"name": "events_mode", "type": "U8", "value": 2}
 ]"#;
 pub const PAYMENT_AMOUNT_CONTRACT_CEP78: &str = "500000000000";
 pub const CEP78_CONTRACT: &str = "cep78.wasm";
@@ -2232,7 +2535,7 @@ session_params.session_args_json = JSON.stringify([
   {"name": "nft_metadata_kind", "type": "U8", "value": 2},
   {"name": "identifier_mode", "type": "U8", "value": 0},
   {"name": "metadata_mutability", "type": "U8", "value": 0},
-  {"name": "events_mode", "type": "U8", "value": 1}
+  {"name": "events_mode", "type": "U8", "value": 2}
 ]);
 const payment_amount = '500000000000';
 
@@ -2361,16 +2664,18 @@ console.log(deploy_hash);
 
 </details>
 
-### Desktop Electron demo app
+### Desktop examples
+
+Under [`examples/desktop/`](../examples/desktop/): native or packaged desktop apps. **Casper WebClient** itself lives under [`examples/frontend/`](../examples/frontend/) (Angular / React); Electron below is only a desktop shell for that Angular UI.
 
 <details open>
-  <summary><strong><code>Example of usage of the SDK in a Desktop application</code></strong></summary>
+  <summary><strong>Electron</strong> (desktop shell for Casper WebClient)</summary>
 
 <br>
 
-![Casper Electron App](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/blob/dev/docs/images/get_status-electron.png)
+![Electron shell running Casper WebClient](images/get_status-electron.png)
 
-The Electron based demo app loads the Angular webclient build (the same UI hosted at [casper-webclient.interchouette.net](https://casper-webclient.interchouette.net/)). You can use this app on your computer to test every action the SDK can take.
+**Electron** loads the Angular **Casper WebClient** Wasm build in a desktop window (same UI as the [hosted WebClient](https://casper-webclient.interchouette.net/)). It is not a separate product: frontend = WebClient; this package wraps it for local desktop installs.
 
 ```shell
 $ cd ./examples/desktop/electron
@@ -2379,109 +2684,145 @@ $ npm start
 $ npm build
 ```
 
-Download pre-built desktop demos from the **[GitHub Releases](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/releases)** page (CI artifacts — Windows portable, Linux AppImage, Snap). Mac build is TODO.
+- Source: [`examples/desktop/electron`](../examples/desktop/electron)
+- Frontend source: [`examples/frontend/angular`](../examples/frontend/angular)
+- Pre-built demos: **[GitHub Releases](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/releases)** (Windows portable, Linux AppImage, Snap). Mac build is TODO.
 
 </details>
 
----
+<details open>
+  <summary><strong>Casper Signing Desk</strong> (Tauri)</summary>
 
 <br>
 
+![Casper Signing Desk](images/signing-desk.jpg)
+
+**Casper Signing Desk** is a Tauri desktop example over the native Rust SDK: message sign/verify, keygen, transfer / stake compose, multisig approvals, and `wait_transaction`. Transaction path only (no deploy). Specialized signing desk; not the WebClient catalog.
+
+**Native PEM unlock:** pick a secret-key `.pem` with the OS file dialog; Rust holds it in a session for signing. The webview only sees the public key. Unload (or quit) clears the session. Compose can build unsigned JSON without unlocking; sign / add approval need an unlocked PEM. Details: [Native PEM unlock](../examples/desktop/tauri/README.md#native-pem-unlock) in the example README.
+
+- Source: [`examples/desktop/tauri`](../examples/desktop/tauri)
+- Make: `make run-tauri`, `make build-tauri`, `make check-lint-tauri`
+- Example README: [`examples/desktop/tauri/README.md`](../examples/desktop/tauri/README.md)
+
+</details>
+
+<details open>
+  <summary><strong>Casperatatui</strong> (TUI)</summary>
+
+<br>
+
+![Casperatatui Actions](images/casperatatui-actions.jpg)
+
+**Casperatatui** is a Casper TUI (terminal UI) based on [ratatui](https://ratatui.rs/), over the native Rust SDK. JSON-RPC and SSE only (no binary port).
+
+- Source: [`examples/desktop/casperatatui`](../examples/desktop/casperatatui)
+- GitHub Releases / Pre-release [`dev-preview`](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/releases): linux binary `casperatatui-<label>-linux-x86_64`
+
+```bash
+make run-casperatatui
+# alias
+make run-tui
+
+make run-tui TUI_ARGS='--preset testnet'
+make run-tui TUI_ARGS='--preset mainnet'
+```
+
+Writes stay off unless you pass `--enable-writes` and a secret key. Not part of the default SDK crate build or Hub images (unlike MCP).
+
+See [`examples/desktop/casperatatui/README.md`](../examples/desktop/casperatatui/README.md).
+
+</details>
+
+## Python
+
+The workspace package [`python/`](../python/) (`casper-rust-wasm-sdk-py`) is a PyO3 / maturin extension over the same native Rust `rlib` (not a Python port).
+
+- Install / develop: see [Python Project](#python-project) under Install above, or [`python/README.md`](../python/README.md)
+- CI: path-filtered `python-bindings` (offline unit + Hub NCTL `:dev`)
+- Make: `make python-test`, `make python-test-nctl`
+
 ## Rust API
 
-- [Modules and Structs](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/)
+Published rustdoc: [crate root](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/) · [all items](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/all.html)
 
-- [Full item list](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/all.html)
+Cargo features (see `Cargo.toml`): `transaction`, `deploy`, `contract`, `binary-port`, `watcher`, `SSE` (includes `watcher` + `SSEClient` / `CESParser`), `helpers`. Default bundle is `full` (not the same as enabling `SSE`).
 
-### SDK
+### SDK and RPC
 
-- [SDK Struct and methods](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/struct.SDK.html)
+- [SDK](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/struct.SDK.html) — construct with RPC URL / verbosity; all `get_*` / `put_*` / builders hang here
+- [RPC module](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/rpcs/index.html)
 
-### RPC
+### Transactions (Casper 2.x)
 
-- [RPC List](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/rpcs/index.html)
+- [TransactionStrParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/transaction_params/transaction_str_params/index.html) — chain name, signing, TTL, payment, session args
+- [TransactionBuilderParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/transaction_params/transaction_builder_params/index.html) — session / entity / package / transfer targets; **runtime** `VmCasperV1` or `VmCasperV2` (session/entity/package default to V2; set V1 for classic wasm such as CEP-78)
+- [Transaction](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/transaction/struct.Transaction.html) — sign / put / rebuild; session args are either **named** (`session_args`) or **Bytesrepr** (`session_args_bytes`, `is_bytesrepr` / `is_named`)
 
-### Transaction Params
+### Deploys (legacy 1.x path)
 
-- [TransactionStrParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/transaction_params/transaction_str_params/index.html)
-- [TransactionBuilderParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/transaction_params/transaction_builder_params/index.html)
+- [Deploy params](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/deploy_params/index.html) — `DeployStrParams`, `SessionStrParams`, `PaymentStrParams`, dictionary params
+- [Deploy](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/deploy/struct.Deploy.html)
 
-### Transaction
+### Contracts (feature `contract`)
 
-- [Transaction Type](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/transaction/struct.Transaction.html)
+High-level install / entrypoint / dictionary / key query helpers on `SDK` (see rustdoc methods and the [Install / Mint examples](#more-examples) above). When addressable entities are **off**, named keys may still look like `entity-contract-…` while `query_global_state` expects `hash-…` — use [`contract_hash_key_for_global_state`](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/helpers/fn.contract_hash_key_for_global_state.html) (or pass `entity-contract-…` into `CESParser::create`, which remaps). Background for node core: [#96](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/issues/96).
 
-### Deploy Params (Legacy)
+### Watcher and SSE
 
-- [Params and Args simple](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/deploy_params/index.html)
+- [watcher](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/watcher/index.html) — wait / watch for a transaction (or legacy deploy) to finalize (`Subscription`, `EventParseResult`)
+- Feature **`SSE`**: [`SSEClient`](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/SSE/index.html) for the node event stream (`BlockAdded`, `TransactionProcessed`, …) and [`CESParser`](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/SSE/index.html) for Casper Event Standard transforms (`events_mode: 2`). Examples: [SSEClient / CESParser](#rust--sseclient)
 
-### Deploy (Legacy)
+### Types and helpers
 
-- [Deploy Type and static builder](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/deploy/struct.Deploy.html)
+- [types](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/index.html) — keys, hashes, CL values, verbosity, …
+- [helpers](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/helpers/index.html) — hashing, TTL/timestamp parse, dictionary item key, motes, **AE-off contract key remap**, …
 
-### Transaction Watcher
+### Binary Port (feature `binary-port`)
 
-- [Watcher](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/watcher/index.html)
-- [Subscription](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/watcher/struct.Subscription.html)
-- [EventParseResult](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/watcher/struct.EventParseResult.html)
+- [binary_port](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/binary_port/index.html) — native binary-port reads (block headers, global state, rewards, speculative exec, …) when talking to a node that exposes the port
 
-### Types
+### MCP (agents)
 
-- [Current exposed types](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/types/index.html)
+Not part of the Rust crate root: sibling package [`mcp/`](../mcp/) wraps the same SDK as MCP tools. See [MCP](#mcp) above and [`mcp/TOOLS.md`](../mcp/TOOLS.md).
 
-### Helpers functions
+### Python
 
-- [Rust helpers](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/helpers/index.html)
-
-### Binary Port
-
-- [Binary methods](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-rust/casper_rust_wasm_sdk/binary_port/index.html)
+Not part of the Rust crate root: sibling package [`python/`](../python/) wraps the same SDK as a PyO3 extension. See [Python](#python) above and [`python/README.md`](../python/README.md).
 
 ## Typescript API
 
-- [Full item list](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/index.html)
+Published typedoc: [index](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/index.html)
 
-### SDK
+Same surface as Rust, via the Wasm pack (`pkg` / `pkg-nodejs`). Notable entry points:
 
-- [SDK Class and methods](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/SDK.html)
+### SDK and RPC
 
-### Transaction Params
+- [SDK](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/SDK.html)
 
-- [Transaction Params](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/TransactionStrParams.html)
-- [Transaction Builder Params](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/TransactionBuilderParams.html)
-- [Dictionary Item Params](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/DictionaryItemStrParams.html)
+### Transactions
 
-### Transaction
+- [TransactionStrParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/TransactionStrParams.html)
+- [TransactionBuilderParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/TransactionBuilderParams.html) — `setRuntimeV1` / `setRuntimeV2`
+- [Transaction](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/Transaction.html) — named vs Bytesrepr session args (`session_args` / `session_args_bytes` / `is_bytesrepr`)
 
-- [Transaction Type](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/Transaction.html)
+### Deploys (legacy)
 
-### Deploy Params (Legacy)
+- [DeployStrParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/DeployStrParams.html), [SessionStrParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/SessionStrParams.html), [PaymentStrParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/PaymentStrParams.html), [DictionaryItemStrParams](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/DictionaryItemStrParams.html)
+- [Deploy](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/Deploy.html)
 
-- [Deploy Params](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/DeployStrParams.html)
-- [Session Params](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/SessionStrParams.html)
-- [Payment Params](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/PaymentStrParams.html)
-- [Dictionary Item Params](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/DictionaryItemStrParams.html)
+### Watcher and SSE / CES
 
-### Deploy (Legacy)
+- [Watcher](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/Watcher.html), [Subscription](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/Subscription.html), [EventParseResult](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/EventParseResult.html)
+- `SDK.SSE_client` / `SDK.CES_parser` (Wasm build with `SSE`) — see [TypeScript SSE / CES examples](#typescript--sseclient)
 
-- [Deploy Type and static builder](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/Deploy.html)
+### Types and helpers
 
-### Transaction Watcher
-
-- [Watcher](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/Watcher.html)
-- [Subscription](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/Subscription.html)
-- [EventParseResult](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/EventParseResult.html)
-
-### Types
-
-- [Current exposed types](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/modules.html)
-
-### Helpers functions
-
-- [TS helpers](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/modules.html#Functions)
+- [modules](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/modules.html) — types + free functions (`contractHashKeyForGlobalState`, `makeDictionaryItemKey`, …)
 
 ### Binary Port
 
-- [Binary methods](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/SDK.html#Methods)
+- Methods on [SDK](https://casper-ecosystem.github.io/casper-rust-wasm-sdk/api-wasm/classes/SDK.html#Methods) (binary-port feature)
 
 ## Casper Wallet
 
@@ -2556,7 +2897,13 @@ SECRET_KEY_NCTL_PATH=/casper/casper-nctl-2-docker/assets/users/user-1/
 
 ## Todo
 
-- Expose more CL Types and Casper Client result Types
-- EventStream for other events than transaction processed
+Open tracking (not a full roadmap):
 
-⚠ **Reminder**: Do not use private keys or perform real transactions on the testnet/mainnet unless you are fully aware of the security risks.
+- [#36](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/issues/36) — first crates.io publish
+- [#96](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/issues/96) — explainer for node core: AE-off `entity-contract-…` vs `hash-…` on `query_global_state` (SDK remaps; permanent fix is upstream)
+- [#118](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/issues/118) — C bindings (cdylib / cbindgen)
+- [#119](https://github.com/casper-ecosystem/casper-rust-wasm-sdk/issues/119) — Go bindings (cgo / native)
+
+Mac desktop Electron build is still TODO (Windows / Linux demos ship on releases).
+
+⚠ **Reminder**: Do not use private keys or perform real transactions on mainnet unless you are fully aware of the security risks.

@@ -6,7 +6,8 @@ CURRENT_DIR = .
 WEB_OUT_DIR = pkg
 
 # Pin Binaryen so wasm-pack does not fall back to its vendored 117 download.
-BINARYEN_VERSION := 130
+# SDK 2.2.4 wasm-opt metadata needs Binaryen 133+ (bulk-memory / saturating trunc).
+BINARYEN_VERSION := 133
 BINARYEN_DIR := $(CURDIR)/.tools/binaryen-version_$(BINARYEN_VERSION)
 BINARYEN_BIN := $(BINARYEN_DIR)/bin
 BINARYEN_PATH_FILE := $(CURDIR)/.tools/wasm-opt-bin

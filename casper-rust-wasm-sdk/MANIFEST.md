@@ -2,16 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| SDK version | 2.2.2 |
-| SDK git SHA | `1efdb58319651253783c3393d140e4dcfcb15a2c` (`1efdb583`) |
-| Built with | deployer `refresh-slim-sdk-packs` / local `wasm-pack` slim flags |
+| SDK version | 2.2.4 |
+| SDK git SHA | `c9247151636a93fafd7d78ef8348c642e2d8c13a` (`c92471516`) |
+| Built with | local `wasm-pack` slim flags |
 
 ## Feature sets
 
 | Pack | Target | Cargo features |
 | --- | --- | --- |
-| `pkg/` | browser (web) | `transaction,helpers,watcher` (`--no-default-features`) |
-| `pkg-nodejs/` | Node (Nest API) | `transaction,deploy,helpers` (`--no-default-features`) |
+| `pkg/` | browser (web) | `transaction,helpers,watcher,js` (`--no-default-features`) |
+| `pkg-nodejs/` | Node (Nest API) | `transaction,deploy,helpers,js` (`--no-default-features`) |
 
 Dropped vs full default: `binary-port`, `contract`; browser also drops `deploy`; Node also drops `watcher`.
 
@@ -19,17 +19,17 @@ Dropped vs full default: `binary-port`, `contract`; browser also drops `deploy`;
 
 | File | Bytes |
 | --- | --- |
-| `pkg/casper_rust_wasm_sdk_bg.wasm` | 2853989 |
-| `pkg-nodejs/casper_rust_wasm_sdk_bg.wasm` | 2868926 |
+| `pkg/casper_rust_wasm_sdk_bg.wasm` | 3068371 |
+| `pkg-nodejs/casper_rust_wasm_sdk_bg.wasm` | 3088241 |
 
 Refresh locally from a sibling SDK checkout (or run Actions → `refresh-slim-sdk-packs`):
 
 ```shell
 cd /path/to/casper-rust-wasm-sdk
 wasm-pack build --target web --release --out-dir pkg . \
-  --no-default-features --features transaction,helpers,watcher
+  --no-default-features --features transaction,helpers,watcher,js
 wasm-pack build --target nodejs --release --out-dir pkg-nodejs . \
-  --no-default-features --features transaction,deploy,helpers
+  --no-default-features --features transaction,deploy,helpers,js
 jq '.name = "casper-rust-wasm-sdk-nodejs"' pkg-nodejs/package.json > pkg-nodejs/package.json.tmp \
   && mv pkg-nodejs/package.json.tmp pkg-nodejs/package.json
 rm -rf /path/to/casper-deployer/casper-rust-wasm-sdk/pkg \
