@@ -69,7 +69,7 @@
     "@nx/node": "24.1.1",
     "@nx/web": "24.1.1",
     "@nx/webpack": "24.1.1",
-    "@nx/workspace": "24.1.1",
+    "@nx/workspace": "24.2.1",
     "@schematics/angular": "22.3.2",
     "@swc-node/register": "1.12.1",
     "@swc/core": "^1.16.20",
